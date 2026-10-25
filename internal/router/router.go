@@ -12,7 +12,7 @@ import (
 )
 
 // Setup 初始化并配置 Gin 引擎
-func Setup(cfg *config.Config, h *handler.LinkHandler) *gin.Engine {
+func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *handler.AuthHandler) *gin.Engine {
 	gin.SetMode(cfg.Sniplink.LogMod)
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
@@ -27,16 +27,29 @@ func Setup(cfg *config.Config, h *handler.LinkHandler) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	// 3.API 路由组，路由注册
+	// 3. API 路由组，路由注册
 	api := r.Group("/api/v1", middleware.RateLimit(cfg.Sniplink.RateLimitRps, cfg.Sniplink.RateLimitBurst))
 	{
-		api.POST("/links", h.Create)
-		api.GET("/links/:code", h.Get)
-		api.DELETE("/links/:code", h.Delete)
+		// 3.1 公开路由（不需要登录）
+		api.POST("/register", userHandler.Register)
+		api.POST("/login", userHandler.Login)
+	}
+
+	// 3.2 受保护路由（必须携带有效 Token）
+	protected := r.Group("/api/v1")
+	protected.Use(middleware.JWTAuth(cfg.Sniplink.JwtSecret))
+	{
+		// TODO: 后续把url改成link，前后端都要改
+		protected.POST("/links", linkHandle.Create)
+		protected.GET("/links/:code", linkHandle.Get)
+		protected.DELETE("/links/:code", linkHandle.Delete)
+
+		// TODO: 查看个人的所有短链
+		// protected.GET("/my/links", h.GetUserLinks)
 	}
 
 	// 4.兜底路由：短链跳转，所有未匹配的 GET 请求按短码处理
-	r.NoRoute(h.HandleShort)
+	r.NoRoute(linkHandle.HandleShort)
 
 	return r
 }

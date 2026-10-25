@@ -51,7 +51,15 @@ func (h *LinkHandler) Create(c *gin.Context) {
 		ttl = time.Duration(req.ExpireIn) * time.Second
 	}
 
-	link, err := h.svc.Shorten(c.Request.Context(), req.URL, req.CustomCode, ttl)
+	// 安全提取 user_id
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID := userIDVal.(uint64)
+
+	link, err := h.svc.Shorten(c.Request.Context(), req.URL, req.CustomCode, ttl, userID)
 	if err != nil {
 		status, msg := mapErr(err)
 		c.JSON(status, gin.H{"error": msg})
@@ -67,6 +75,7 @@ func (h *LinkHandler) Create(c *gin.Context) {
 	host := c.Request.Host
 	// 拼装完整的短链
 	shortURL := fmt.Sprintf("%s://%s/%s", scheme, host, link.Code)
+
 	c.JSON(http.StatusCreated, CreateLinkResponse{
 		Code:      link.Code,
 		ShortURL:  shortURL,
@@ -76,12 +85,28 @@ func (h *LinkHandler) Create(c *gin.Context) {
 }
 
 func (h *LinkHandler) Get(c *gin.Context) {
+	// 安全提取 user_id
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID := userIDVal.(uint64)
+
+	// 越权：先查出这条短链，确认归属
 	link, err := h.svc.Get(c.Request.Context(), c.Param("code"))
 	if err != nil {
 		status, msg := mapErr(err)
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
+
+	// 检查越权
+	if link.UserID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"code":        link.Code,
 		"url":         link.URL,
@@ -92,6 +117,28 @@ func (h *LinkHandler) Get(c *gin.Context) {
 }
 
 func (h *LinkHandler) Delete(c *gin.Context) {
+	// 安全提取 user_id
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID := userIDVal.(uint64)
+
+	// 越权：先查出这条短链，确认归属
+	link, err := h.svc.Get(c.Request.Context(), c.Param("code"))
+	if err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	// 检查越权
+	if link.UserID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+		return
+	}
+
+	// 确认是自己的后，再执行删除
 	if err := h.svc.Delete(c.Request.Context(), c.Param("code")); err != nil {
 		status, msg := mapErr(err)
 		c.JSON(status, gin.H{"error": msg})
@@ -125,20 +172,4 @@ func (h *LinkHandler) HandleShort(c *gin.Context) {
 	}
 
 	c.Redirect(http.StatusFound, target) // 302
-}
-
-// TODO: 错误返回不直观，后续有前端页面后，这里要返回错误码
-func mapErr(err error) (int, string) {
-	switch {
-	case errors.Is(err, service.ErrInvalidURL):
-		return http.StatusBadRequest, "invalid url, must be http/https"
-	case errors.Is(err, service.ErrInvalidCode):
-		return http.StatusBadRequest, "invalid custom_code, must match [0-9A-Za-z_-]{1,16}"
-	case errors.Is(err, service.ErrCodeTaken):
-		return http.StatusConflict, "custom code already taken"
-	case errors.Is(err, service.ErrNotFound):
-		return http.StatusNotFound, "link not found"
-	default:
-		return http.StatusInternalServerError, "internal error"
-	}
 }

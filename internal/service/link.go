@@ -20,14 +20,6 @@ import (
 	"sniplink/internal/shortcode"
 )
 
-var (
-	ErrNotFound    = errors.New("short link not found")
-	ErrInvalidURL  = errors.New("invalid url")
-	ErrInvalidCode = errors.New("invalid custom code")
-	ErrCodeTaken   = errors.New("custom code already taken")
-	ErrGenFailed   = errors.New("failed to generate unique code")
-)
-
 var codeRe = regexp.MustCompile(`^[0-9A-Za-z_-]{1,16}$`)
 
 // 保留字,避免与 API / 静态资源路径冲突
@@ -61,13 +53,13 @@ func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, gen *idgen.Ge
 }
 
 // Shorten 创建短链。customCode 为空则自动生成;ttl>0 表示过期时间。
-func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, ttl time.Duration) (*model.Link, error) {
+func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, ttl time.Duration, userID uint64) (*model.Link, error) {
 	target, err := normalizeURL(rawURL)
 	if err != nil {
 		return nil, err
 	}
 
-	link := &model.Link{URL: target}
+	link := &model.Link{URL: target, UserID: userID}
 	if ttl > 0 {
 		exp := time.Now().Add(ttl)
 		link.ExpiresAt = &exp

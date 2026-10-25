@@ -147,10 +147,21 @@
         // 错误码翻译字典
         function translateError(errMsg) {
             const dict = {
+                // --- Link 短链相关错误 ---
                 "invalid url, must be http/https": "链接格式不正确，必须以 http 或 https 开头",
                 "invalid custom_code, must match [0-9A-Za-z_-]{1,16}": "自定义短码格式错误，限 1-16 位字母、数字或下划线",
                 "custom code already taken": "该自定义短码已被占用，请换一个吧",
                 "link not found": "短链不存在或已过期",
+
+                // --- Auth 鉴权相关错误（新增） ---
+                "invalid parameters": "参数格式不正确，请检查输入",
+                "username already exists": "该用户名已被注册，请换一个",
+                "invalid username or password": "用户名或密码错误",
+                "unauthorized": "请先登录后再操作",
+                "permission denied": "您无权操作此短链",
+                "failed to generate token": "登录失败，服务器凭证生成异常",
+
+                // --- 系统级兜底 ---
                 "internal error": "服务器开小差了，请稍后再试"
             };
             // 如果字典里有翻译，就返回中文；如果没有，就把原报错返回或显示未知错误
@@ -169,9 +180,19 @@
             }
 
             try {
+                const token = localStorage.getItem('token');
+                // 如果没登录，直接在前端拦截，省得去麻烦后端
+                if (!token) {
+                    alert("请先登录！");
+                    return;
+                }
                 const response = await fetch(`${API_BASE}/links`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+
                     body: JSON.stringify({
                         url: url,
                         custom_code: customCode
@@ -220,8 +241,29 @@
             }
 
             try {
-                const response = await fetch(`${API_BASE}/links/${code}`);
-                const data = await response.json();
+                const token = localStorage.getItem('token');
+                // 如果没登录，直接在前端拦截，省得去麻烦后端
+                if (!token) {
+                    alert("未登录或登录已过期，请重新登录！");
+                    return;
+                }
+                const response = await fetch(`${API_BASE}/links/${code}`,{
+                    method: 'GET',
+                        headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+                });
+                // 先判断 HTTP 状态码
+                if (!response.ok) {
+                    // 如果是 401，说明没登录
+                    if (response.status === 401) {
+                        alert("未登录或登录已过期，请重新登录！");
+                    }
+                    // // 如果是 502 等服务器错误，不要强行去 response.json()
+                    // throw new Error("服务器异常 (状态码: " + response.status + ")，请检查后端是否运行");
+                }
+                const data = await response.json(); // 只有确定成功时，才去解析 JSON
                 resultDiv.style.display = 'block';
 
                 if (response.ok) {

@@ -14,6 +14,7 @@ import (
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"gorm.io/gorm/schema"
 
 	"sniplink/internal/cache"
 	"sniplink/internal/config"
@@ -40,10 +41,12 @@ func main() {
 	svc := service.NewLinkService(repo, linkCache, gen, cfg)
 	defer svc.Close() // 确保异步统计的 worker 能安全退出
 
-	handle := handler.NewLinkHandler(svc, cfg)
-	ginRouter := router.Setup(cfg, handle)
+	// 4.1初始化并配置 Gin 引擎
+	linkHandle := handler.NewLinkHandler(svc, cfg)
+	userHandler := handler.NewAuthHandler(db, cfg)
+	ginRouter := router.Setup(cfg, linkHandle, userHandler)
 
-	// 4. 构造 HTTP Server
+	// 4.2 构造 HTTP Server
 	srv := &http.Server{
 		Addr:              cfg.Sniplink.Addr,
 		Handler:           ginRouter,
@@ -64,16 +67,29 @@ func initMySQL(cfg *config.Config) *gorm.DB {
 	db, err := gorm.Open(mysql.Open(cfg.MySQL.DSN), &gorm.Config{
 		Logger:         logger.Default.LogMode(logger.Warn),
 		TranslateError: true,
+		NamingStrategy: schema.NamingStrategy{
+			SingularTable: true, // 关键点：强制使用单数表名，model的蛇形命名就是表名
+		},
 	})
 	if err != nil {
 		log.Fatalf("connect mysql failed: %v", err)
 	}
 
 	// TODO: 生产环境应删掉 AutoMigrate，改用 golang-migrate 等工具
-	if err := db.AutoMigrate(&model.Link{}); err != nil {
-		log.Fatalf("migrate failed: %v", err)
-	}
+	migrateTable(db)
 	return db
+}
+
+// migrateTable 建表
+func migrateTable(db *gorm.DB) {
+	// user表
+	if err := db.AutoMigrate(&model.User{}); err != nil {
+		log.Fatalf("migrate table user failed: %v", err)
+	}
+	// link表
+	if err := db.AutoMigrate(&model.Link{}); err != nil {
+		log.Fatalf("migrate table link failed: %v", err)
+	}
 }
 
 // initRedis 初始化 Redis 客户端

@@ -8,6 +8,7 @@ type Link struct {
 	URL        string     `gorm:"type:varchar(2048);not null" json:"url"`
 	ClickCount uint64     `gorm:"not null;default:0" json:"click_count"`
 	ExpiresAt  *time.Time `gorm:"index" json:"expires_at,omitempty"`
+	UserID     uint64     `gorm:"index;not null" json:"user_id"` // 标识这个短链归属哪个用户
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"-"`
 }
