@@ -24,7 +24,15 @@ var codeRe = regexp.MustCompile(`^[0-9A-Za-z_-]{1,16}$`)
 
 // 保留字,避免与 API / 静态资源路径冲突
 var reserved = map[string]struct{}{
-	"api": {}, "healthz": {}, "favicon.ico": {}, "robots.txt": {}, "static": {},
+	// TODO：这里要同步router中注册过的接口，都要作为系统保留字，不能让用户设定为短码
+	// 浏览器默认请求的网站图标接口
+	"favicon.ico": {},
+	// 健康检查接口，搜索引擎爬虫规则文件，静态资源目录
+	"healthz": {}, "robots.txt": {}, "web": {}, "static": {},
+	// 登录和注册接口
+	"login": {}, "register": {},
+	// 后端接口前缀
+	"api": {},
 }
 
 type LinkService struct {
@@ -66,8 +74,8 @@ func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, tt
 	}
 
 	if customCode != "" {
-		if !validCustomCode(customCode) {
-			return nil, ErrInvalidCode
+		if err := validCustomCode(customCode); err != nil {
+			return nil, err
 		}
 		link.Code = customCode
 		if err := s.repo.Create(ctx, link); err != nil {
@@ -238,12 +246,12 @@ func normalizeURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
-func validCustomCode(code string) bool {
+func validCustomCode(code string) error {
 	if !codeRe.MatchString(code) {
-		return false
+		return ErrInvalidCode
 	}
 	if _, ok := reserved[strings.ToLower(code)]; ok {
-		return false
+		return ErrReservedCode
 	}
-	return true
+	return nil
 }

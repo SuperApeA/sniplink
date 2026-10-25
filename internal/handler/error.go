@@ -15,6 +15,8 @@ func mapErr(err error) (int, string) {
 		return http.StatusBadRequest, "invalid url, must be http/https"
 	case errors.Is(err, service.ErrInvalidCode):
 		return http.StatusBadRequest, "invalid custom_code, must match [0-9A-Za-z_-]{1,16}"
+	case errors.Is(err, service.ErrReservedCode):
+		return http.StatusBadRequest, "code is reserved"
 	case errors.Is(err, service.ErrCodeTaken):
 		return http.StatusConflict, "custom code already taken"
 	case errors.Is(err, service.ErrNotFound):
@@ -26,7 +28,7 @@ func mapErr(err error) (int, string) {
 
 	// 数据库相关错误
 	case errors.Is(err, service.ErrQueryDBFailed):
-		return http.StatusForbidden, "internal error"
+		return http.StatusInternalServerError, "db error"
 
 	// Auth 相关错误映射
 	case errors.Is(err, service.ErrInvalidParams):

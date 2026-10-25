@@ -7,6 +7,7 @@ var (
 	ErrNotFound         = errors.New("short link not found")
 	ErrInvalidURL       = errors.New("invalid url")
 	ErrInvalidCode      = errors.New("invalid custom code")
+	ErrReservedCode     = errors.New("reserved code")
 	ErrCodeTaken        = errors.New("custom code already taken")
 	ErrGenFailed        = errors.New("failed to generate unique code")
 	ErrUnauthorized     = errors.New("unauthorized")
