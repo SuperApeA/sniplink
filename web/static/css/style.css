@@ -1,0 +1,138 @@
+:root {
+    --primary: #4F46E5;
+    --primary-hover: #4338CA;
+    --bg: #F3F4F6;
+    --card-bg: #FFFFFF;
+    --text: #1F2937;
+    --border: #D1D5DB;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+h1 { color: var(--primary); margin-bottom: 5px; }
+p.subtitle { color: #6B7280; margin-bottom: 30px; }
+
+/* 顶部用户状态栏（默认隐藏） */
+.user-bar {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+    display: none;
+}
+.user-info { display: flex; align-items: center; gap: 15px; background: white; padding: 8px 16px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.btn-text { background: none; border: none; color: #EF4444; cursor: pointer; font-weight: bold; padding: 0; width: auto; font-size: 0.9rem; }
+.btn-text:hover { text-decoration: underline; background: none; }
+
+/* 卡片样式 */
+.card {
+    background: var(--card-bg);
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 600px;
+    margin-bottom: 20px;
+    display: none;
+}
+.card.active { display: block; }
+
+.card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.form-group { margin-bottom: 15px; }
+label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
+
+/* 输入框样式 */
+input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-size: 1rem;
+}
+input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); }
+
+/* 输入框底部的错误提示文字 */
+.input-hint {
+    color: #EF4444;
+    font-size: 0.8rem;
+    margin-top: 6px;
+    display: none;
+}
+
+/* 按钮通用样式 */
+button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+    width: 100%;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+
+/* 区分登录和注册按钮的颜色 */
+button.btn-login { background: var(--primary); }
+button.btn-login:hover { background: var(--primary-hover); }
+button.btn-register { background: #10B981; }
+button.btn-register:hover { background: #059669; }
+
+/* 登录/注册 Tab 切换样式 */
+.tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+.tab { padding: 10px 20px; cursor: pointer; font-weight: bold; color: #6B7280; }
+.tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+/* 结果提示框样式 */
+.result {
+    margin-top: 15px;
+    padding: 15px;
+    background: #ECFDF5;
+    border: 1px solid #10B981;
+    border-radius: 6px;
+    display: none;
+    word-break: break-all;
+}
+.result.error { background: #FEF2F2; border-color: #EF4444; color: #B91C1C; }
+.result a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 1.1rem;}
+.result a:hover { text-decoration: underline; }
+
+/* 优雅的 Toast 提示 */
+#toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    color: white; padding: 10px 20px; border-radius: 8px;
+    opacity: 0; transition: opacity 0.3s; z-index: 1000; pointer-events: none;
+    font-size: 0.95rem; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+#toast.show { opacity: 1; }
+
+/* 页尾样式 */
+footer {
+    margin-top: 40px;
+    padding: 20px 0;
+    text-align: center;
+    color: #9CA3AF;
+    font-size: 0.9rem;
+    width: 100%;
+}
+footer a {
+    color: #6B7280;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+    margin: 0 4px;
+}
+footer a:hover { color: var(--primary); }
+footer .divider { margin: 0 8px; color: #D1D5DB; }
+footer .social-links { margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 15px; }

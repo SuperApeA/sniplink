@@ -56,8 +56,12 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 
 // 设置静态资源
 func setStaticFile(r *gin.Engine) {
-	// 将根路径 "/" 映射到 web 目录下的 index.html
-	r.StaticFile("/", "./web/index.html")
-	// 浏览器标签页展示的小图标
+	// 1.浏览器标签页展示的小图标
 	r.StaticFile("/favicon.ico", "./web/favicon.ico")
+
+	// 2. 把根路径映射到 index.html
+	r.StaticFile("/", "./web/index.html")
+
+	// 3. 把 /static 映射到 web/static 目录（挂载整个静态资源文件夹）
+	r.Static("/static", "./web/static")
 }

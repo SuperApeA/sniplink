@@ -24,15 +24,14 @@ var codeRe = regexp.MustCompile(`^[0-9A-Za-z_-]{1,16}$`)
 
 // 保留字,避免与 API / 静态资源路径冲突
 var reserved = map[string]struct{}{
-	// TODO：这里要同步router中注册过的接口，都要作为系统保留字，不能让用户设定为短码
-	// 浏览器默认请求的网站图标接口
-	"favicon.ico": {},
-	// 健康检查接口，搜索引擎爬虫规则文件，静态资源目录
-	"healthz": {}, "robots.txt": {}, "web": {}, "static": {},
-	// 登录和注册接口
-	"login": {}, "register": {},
-	// 后端接口前缀
-	"api": {},
+	// TODO：这里要同步router中注册过的接口，都要作为系统保留字，不能让用户设定为短码，前端短码也校验一下
+	"api":         {}, // 后端接口前缀
+	"login":       {}, // 登录接口
+	"register":    {}, // 注册接口
+	"static":      {}, // 避免和静态资源目录冲突
+	"favicon.ico": {}, // 浏览器默认请求的网站图标接口
+	"healthz":     {}, // 健康检查接口
+	"robots.txt":  {}, // 搜索引擎爬虫规则文件
 }
 
 type LinkService struct {
