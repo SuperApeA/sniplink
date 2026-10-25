@@ -129,13 +129,13 @@ https://petite-arnold-novel-mem.trycloudflare.com
 
 ### 4. 测试接口（本地）
 
-**1. 用户注册**
+**4.1. 用户注册**
 ```bash
 curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "123456"}'
 ```
-**2. 用户登录获取 Token**
+**4.2. 用户登录获取 Token**
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/login \
@@ -144,7 +144,7 @@ curl -X POST http://localhost:8080/api/v1/login \
 # 响应: {"token": "eyJhbG..."}
 ```
 
-**3. 携带 Token 创建短链（受保护路由）**
+**4.3. 携带 Token 创建短链（受保护路由）**
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/links \
@@ -153,10 +153,10 @@ curl -X POST http://localhost:8080/api/v1/links \
 -d '{"url": "https://go.dev"}'
 ```
 
-**4. 测试跳转 (浏览器或 curl)：**
+**4.4. 测试跳转 (浏览器或 curl)：**
 访问 `http://localhost:8080/golang`，将返回 `302 Found` 并跳转至 `https://go.dev`。
 
-**5. 接口测试示例**
+**4.5. 接口测试示例**
 
 ![短链创建与冲突检测](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![短链跳转测试](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")

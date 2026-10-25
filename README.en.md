@@ -135,14 +135,14 @@ https://petite-arnold-novel-mem.trycloudflare.com
 
 ### 4. Test the API (Locally)
 
-**1. User Registration**
+**4.1. User Registration**
 ```bash
 curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
   -d '{"username": "admin", "password": "123456"}'
 ```
 
-**2. User Login & Get Token**
+**4.2. User Login & Get Token**
 ```bash
 curl -X POST http://localhost:8080/api/v1/login \
   -H "Content-Type: application/json" \
@@ -150,7 +150,7 @@ curl -X POST http://localhost:8080/api/v1/login \
 # Response: {"token": "eyJhbG..."}
 ```
 
-**3. Create a Short Link with Token (Protected Route)**
+**4.3. Create a Short Link with Token (Protected Route)**
 ```bash
 curl -X POST http://localhost:8080/api/v1/links \
   -H "Authorization: Bearer <Your-Token>" \
@@ -158,10 +158,10 @@ curl -X POST http://localhost:8080/api/v1/links \
   -d '{"url": "https://go.dev"}'
 ```
 
-**4. Test Redirect (Browser or curl):**
+**4.4. Test Redirect (Browser or curl):**
 Visit http://localhost:8080/golang, it will return 302 Found and redirect to https://go.dev.
 
-**5. API Test Screenshots**
+**4.5. API Test Screenshots**
 
 ![Short link creation & conflict detection](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![Short link redirect test](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")

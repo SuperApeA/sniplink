@@ -25,6 +25,22 @@
         }
         h1 { color: var(--primary); margin-bottom: 5px; }
         p.subtitle { color: #6B7280; margin-bottom: 30px; }
+
+        /* 顶部用户状态栏（默认隐藏） */
+        .user-bar {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .user-info { display: flex; align-items: center; gap: 15px; background: white; padding: 8px 16px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .btn-text { background: none; border: none; color: #EF4444; cursor: pointer; font-weight: bold; padding: 0; width: auto; font-size: 0.9rem; }
+        .btn-text:hover { text-decoration: underline; background: none; }
+
+        /* 卡片样式（默认隐藏，登录后根据状态显示） */
         .card {
             background: var(--card-bg);
             padding: 30px;
@@ -33,11 +49,16 @@
             width: 100%;
             max-width: 600px;
             margin-bottom: 20px;
+            display: none;
         }
+        .card.active { display: block; }
+
         .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
         .form-group { margin-bottom: 15px; }
         label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
-        input[type="text"] {
+
+        /* 输入框样式 */
+        input[type="text"], input[type="password"] {
             width: 100%;
             padding: 10px;
             border: 1px solid var(--border);
@@ -45,7 +66,17 @@
             box-sizing: border-box;
             font-size: 1rem;
         }
-        input[type="text"]:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); }
+
+        /* 输入框底部的错误提示文字 */
+        .input-hint {
+            color: #EF4444;
+            font-size: 0.8rem;
+            margin-top: 6px;
+            display: none;
+        }
+
+        /* 按钮通用样式 */
         button {
             background: var(--primary);
             color: white;
@@ -58,7 +89,19 @@
             font-weight: bold;
             transition: background 0.2s;
         }
-        button:hover { background: var(--primary-hover); }
+
+        /* 区分登录和注册按钮的颜色 */
+        button.btn-login { background: var(--primary); }
+        button.btn-login:hover { background: var(--primary-hover); }
+        button.btn-register { background: #10B981; }
+        button.btn-register:hover { background: #059669; }
+
+        /* 登录/注册 Tab 切换样式 */
+        .tabs { display: flex; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+        .tab { padding: 10px 20px; cursor: pointer; font-weight: bold; color: #6B7280; }
+        .tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+        /* 结果提示框样式 */
         .result {
             margin-top: 15px;
             padding: 15px;
@@ -71,6 +114,15 @@
         .result.error { background: #FEF2F2; border-color: #EF4444; color: #B91C1C; }
         .result a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 1.1rem;}
         .result a:hover { text-decoration: underline; }
+
+        /* 优雅的 Toast 提示 */
+        #toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            color: white; padding: 10px 20px; border-radius: 8px;
+            opacity: 0; transition: opacity 0.3s; z-index: 1000; pointer-events: none;
+            font-size: 0.95rem; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        #toast.show { opacity: 1; }
 
         /* 页尾样式 */
         footer {
@@ -89,7 +141,7 @@
             margin: 0 4px;
         }
         footer a:hover {
-            color: var(--primary); /* 悬停变紫 */
+            color: var(--primary);
         }
         footer .divider {
             margin: 0 8px;
@@ -106,19 +158,53 @@
 </head>
 <body>
 
+    <!-- Toast 提示容器 -->
+    <div id="toast">提示信息</div>
+
     <h1>sniplink ✂️</h1>
     <p class="subtitle">极简、高效的短链生成与管理服务</p>
 
+    <!-- 顶部用户状态 (已登录时显示) -->
+    <div class="user-bar" id="userBar">
+        <div class="user-info">
+            <span>👤 欢迎回来，<span id="displayUsername"></span></span>
+            <button class="btn-text" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <!-- 登录/注册模块 (未登录时显示) -->
+    <div class="card" id="authCard">
+        <div class="tabs">
+            <div class="tab active" id="tab-login" onclick="switchTab('login')">登录</div>
+            <div class="tab" id="tab-register" onclick="switchTab('register')">注册</div>
+        </div>
+        <div class="form-group">
+            <label>用户名</label>
+            <!-- 绑定回车事件，回车直接触发登录/注册 -->
+            <input type="text" id="username" placeholder="请输入用户名 (3-20位)" onkeydown="if(event.key === 'Enter') handleAuth()">
+            <div class="input-hint" id="usernameHint"></div>
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <!-- 绑定回车事件，回车直接触发登录/注册 -->
+            <input type="password" id="password" placeholder="请输入密码 (至少6位)" onkeydown="if(event.key === 'Enter') handleAuth()">
+            <div class="input-hint" id="passwordHint"></div>
+        </div>
+        <button id="authBtn" class="btn-login" onclick="handleAuth()">立即登录</button>
+    </div>
+
     <!-- 创建短链模块 -->
-    <div class="card">
+    <div class="card" id="createCard">
         <h2>🔗 生成短链</h2>
         <div class="form-group">
             <label>目标长链接 (URL)</label>
-            <input type="text" id="longUrl" placeholder="https://golang.google.cn">
+            <input type="text" id="longUrl" placeholder="https://golang.google.cn" onkeydown="if(event.key === 'Enter') createLink()">
+            <div class="input-hint" id="longUrlHint"></div>
         </div>
         <div class="form-group">
             <label>自定义短码 (可选，不填则自动生成)</label>
-            <input type="text" id="customCode" placeholder="如: golang，限1-16位字母数字">
+            <input type="text" id="customCode" placeholder="如: golang，限1-16位字母数字" onkeydown="if(event.key === 'Enter') createLink()">
+            <div class="input-hint" id="customCodeHint"></div>
         </div>
         <button onclick="createLink()">立即生成</button>
 
@@ -127,11 +213,11 @@
     </div>
 
     <!-- 查询详情模块 -->
-    <div class="card">
+    <div class="card" id="queryCard">
         <h2>📊 查看统计</h2>
         <div class="form-group">
             <label>输入短码 (Code)</label>
-            <input type="text" id="queryCode" placeholder="输入刚刚生成的短码">
+            <input type="text" id="queryCode" placeholder="输入生成过的短码" onkeydown="if(event.key === 'Enter') queryLink()">
         </div>
         <button onclick="queryLink()">查询详情</button>
 
@@ -144,6 +230,62 @@
         // 采用相对路径，效果是域名/api/v1
         const API_BASE = "/api/v1";
 
+        // 标记当前是否是登录模式，用于 Tab 切换
+        let isLoginMode = true;
+
+        // 系统保留字黑名单，防止用户自定义短码时与系统路由冲突
+        const reservedCodes = ["api", "login", "register", "healthz", "favicon.ico"];
+
+        // 优雅的 Toast 提示函数
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            // 错误显示红色，成功显示绿色
+            toast.style.background = isError ? '#EF4444' : '#10B981';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // 在对应输入框下显示错误提示
+        function showHint(elementId, msg) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            if (!msg) {
+                el.style.display = 'none';
+                el.innerText = '';
+                return;
+            }
+            el.innerText = msg;
+            el.style.display = 'block';
+        }
+
+        // 清空所有输入框底部的提示
+        function clearAllHints() {
+            document.querySelectorAll('.input-hint').forEach(el => {
+                el.style.display = 'none';
+                el.innerText = '';
+            });
+        }
+
+        // 清空页面上的所有输入框和结果框（用于退出登录时彻底重置页面状态，防止数据串号）
+        function clearPageData() {
+            document.getElementById('longUrl').value = '';
+            document.getElementById('customCode').value = '';
+            document.getElementById('queryCode').value = '';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+
+            const createRes = document.getElementById('createResult');
+            createRes.style.display = 'none';
+            createRes.innerHTML = '';
+
+            const queryRes = document.getElementById('queryResult');
+            queryRes.style.display = 'none';
+            queryRes.innerHTML = '';
+
+            clearAllHints();
+        }
+
         // 错误码翻译字典
         function translateError(errMsg) {
             const dict = {
@@ -154,7 +296,7 @@
                 "link not found": "短链不存在或已过期",
                 "code is reserved": "该短码为系统保留字，请更换一个",
 
-                // --- Auth 鉴权相关错误（新增） ---
+                // --- Auth 鉴权相关错误 ---
                 "invalid parameters": "参数格式不正确，请检查输入",
                 "username already exists": "该用户名已被注册，请换一个",
                 "invalid username or password": "用户名或密码错误",
@@ -169,31 +311,159 @@
             return dict[errMsg] || errMsg || "未知错误";
         }
 
+        // ================= 登录/注册逻辑 =================
+
+        // 切换登录/注册 Tab
+        function switchTab(mode) {
+            isLoginMode = (mode === 'login');
+            document.getElementById('tab-login').classList.toggle('active', isLoginMode);
+            document.getElementById('tab-register').classList.toggle('active', !isLoginMode);
+
+            const btn = document.getElementById('authBtn');
+            btn.innerText = isLoginMode ? "立即登录" : "立即注册";
+            // 动态切换按钮颜色，紫色表示登录，绿色表示注册
+            btn.className = isLoginMode ? 'btn-login' : 'btn-register';
+
+            clearAllHints();
+        }
+
+        // 处理登录或注册请求
+        async function handleAuth() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            clearAllHints();
+
+            // 前端基础预校验，避免无效请求打到后端
+            if (!username) return showHint('usernameHint', '请输入用户名');
+            if (username.length < 3 || username.length > 20) return showHint('usernameHint', '用户名长度必须在 3 到 20 位之间');
+            if (!password) return showHint('passwordHint', '请输入密码');
+            if (password.length < 6) return showHint('passwordHint', '密码长度不能少于 6 位');
+
+            const endpoint = isLoginMode ? '/login' : '/register';
+            try {
+                const res = await fetch(`${API_BASE}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    if (isLoginMode) {
+                        // 登录成功，保存 Token 和用户名到本地
+                        localStorage.setItem('token', data.token);
+                        localStorage.setItem('username', username);
+                        showToast("登录成功！");
+                        checkAuthState();
+                    } else {
+                        // 注册成功，自动切回登录 Tab
+                        showToast("注册成功，请登录！");
+                        switchTab('login');
+                    }
+                } else {
+                    // 精准处理后端返回的错误
+                    const errorMsg = data.error;
+                    if (errorMsg === "username already exists") {
+                        showHint('usernameHint', translateError(errorMsg));
+                    } else if (errorMsg === "invalid username or password") {
+                        showHint('passwordHint', translateError(errorMsg));
+                    } else {
+                        showToast(translateError(errorMsg), true);
+                    }
+                }
+            } catch (e) {
+                showToast("网络请求失败", true);
+            }
+        }
+
+        // 退出登录
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+
+            // 退出时务必清空页面残留的输入框和结果数据
+            clearPageData();
+
+            showToast("已退出登录");
+            checkAuthState();
+        }
+
+        // ================= 界面状态管理 =================
+
+        // 检查登录状态并渲染对应 UI
+        function checkAuthState() {
+            const token = localStorage.getItem('token');
+            const username = localStorage.getItem('username');
+            const isLogged = !!token;
+
+            // 控制哪个卡片显示
+            document.getElementById('authCard').classList.toggle('active', !isLogged);
+            document.getElementById('userBar').style.display = isLogged ? 'flex' : 'none';
+
+            // 如果已登录，把用户名填入到右上角的 span 中
+            if (isLogged && username) {
+                document.getElementById('displayUsername').innerText = username;
+            }
+
+            document.getElementById('createCard').classList.toggle('active', isLogged);
+            document.getElementById('queryCard').classList.toggle('active', isLogged);
+            clearAllHints();
+        }
+
+        // 页面加载完成后执行一次状态检查
+        window.onload = checkAuthState;
+
+
+        // ================= 业务逻辑 =================
+
         // 创建短链
         async function createLink() {
             const url = document.getElementById('longUrl').value;
             const customCode = document.getElementById('customCode').value;
             const resultDiv = document.getElementById('createResult');
 
-            if (!url) {
-                alert("请输入长链接！");
-                return;
+            clearAllHints();
+            resultDiv.style.display = 'none';
+
+            // ===== 前端精准校验拦截区 =====
+            if (!url) return showHint('longUrlHint', '请输入长链接');
+
+            // 1. 校验 URL 格式（利用原生 URL 对象判断）
+            try {
+                const parsedUrl = new URL(url);
+                if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+                    return showHint('longUrlHint', '链接格式不正确，必须以 http 或 https 开头');
+                }
+            } catch (e) {
+                return showHint('longUrlHint', '链接格式不正确，请输入合法的 URL');
             }
+
+            // 2. 校验自定义短码格式及保留字
+            if (customCode) {
+                const codeRegex = /^[0-9A-Za-z_-]{1,16}$/;
+                if (!codeRegex.test(customCode)) {
+                    return showHint('customCodeHint', '自定义短码格式错误，限 1-16 位字母、数字或下划线');
+                }
+                if (reservedCodes.includes(customCode.toLowerCase())) {
+                    return showHint('customCodeHint', '该短码为系统保留字，请更换一个');
+                }
+            }
+            // ===== 前端校验结束 =====
 
             try {
                 const token = localStorage.getItem('token');
                 // 如果没登录，直接在前端拦截，省得去麻烦后端
                 if (!token) {
-                    alert("请先登录！");
+                    showToast("请先登录！", true);
                     return;
                 }
                 const response = await fetch(`${API_BASE}/links`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                        'Authorization': 'Bearer ' + token
                     },
-
                     body: JSON.stringify({
                         url: url,
                         custom_code: customCode
@@ -202,9 +472,9 @@
 
                 const data = await response.json();
 
-                resultDiv.style.display = 'block';
                 if (response.ok) {
                     // 成功状态：绿色框，显示短链
+                    resultDiv.style.display = 'block';
                     resultDiv.className = 'result';
                     const shortUrl = data.short_url; // 直接使用后端返回的完整短链
                     resultDiv.innerHTML = `
@@ -221,13 +491,31 @@
                     // 自动填充查询框
                     document.getElementById('queryCode').value = data.code;
                 } else {
-                    // 失败状态：红色框，显示错误信息
-                    resultDiv.className = 'result error';
-                    resultDiv.innerHTML = `<div>❌ 生成失败：${translateError(data.error)}</div>`;
+                    // 遇到 401，说明 Token 过期或无效，强制登出
+                    if (response.status === 401) {
+                        logout();
+                        return;
+                    }
+
+                    // 失败状态：精准匹配后端错误并渲染到对应输入框下方
+                    const errorMsg = data.error;
+                    if (errorMsg === "invalid url") {
+                        showHint('longUrlHint', translateError("invalid url, must be http/https"));
+                        resultDiv.style.display = 'none';
+                    } else if (errorMsg.includes("custom code") || errorMsg === "custom code already taken") {
+                        showHint('customCodeHint', translateError("invalid custom_code, must match [0-9A-Za-z_-]{1,16}"));
+                        resultDiv.style.display = 'none';
+                    } else {
+                        // 不属于输入框的错误，用 Toast 提示
+                        showToast(translateError(errorMsg), true);
+                        resultDiv.style.display = 'block';
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `<div>❌ 生成失败：${translateError(errorMsg)}</div>`;
+                    }
                 }
             } catch (error) {
                 console.error(error);
-                alert("网络请求失败，请确保后端服务已启动！");
+                showToast("网络请求失败，请确保后端服务已启动！", true);
             }
         }
 
@@ -237,7 +525,7 @@
             const resultDiv = document.getElementById('queryResult');
 
             if (!code) {
-                alert("请输入短码！");
+                showToast("请输入短码！", true);
                 return;
             }
 
@@ -245,25 +533,38 @@
                 const token = localStorage.getItem('token');
                 // 如果没登录，直接在前端拦截，省得去麻烦后端
                 if (!token) {
-                    alert("未登录或登录已过期，请重新登录！");
+                    showToast("未登录或登录已过期，请重新登录！", true);
                     return;
                 }
                 const response = await fetch(`${API_BASE}/links/${code}`,{
                     method: 'GET',
-                        headers: {
+                    headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                        'Authorization': 'Bearer ' + token
                     },
                 });
+
                 // 先判断 HTTP 状态码
                 if (!response.ok) {
                     // 如果是 401，说明没登录
                     if (response.status === 401) {
-                        alert("未登录或登录已过期，请重新登录！");
+                        showToast("登录已过期，请重新登录！", true);
+                        logout();
+                        return;
                     }
-                    // // 如果是 502 等服务器错误，不要强行去 response.json()
-                    // throw new Error("服务器异常 (状态码: " + response.status + ")，请检查后端是否运行");
+
+                    // 如果是 502 等服务器错误，不要强行去 response.json()，避免报错 Unexpected token '<'
+                    try {
+                        const errData = await response.json();
+                        resultDiv.style.display = 'block';
+                        resultDiv.className = 'result error';
+                        resultDiv.innerHTML = `<div>❌ 查询失败：${translateError(errData.error)}</div>`;
+                    } catch(e) {
+                        showToast("服务器异常或网络错误", true);
+                    }
+                    return;
                 }
+
                 const data = await response.json(); // 只有确定成功时，才去解析 JSON
                 resultDiv.style.display = 'block';
 
@@ -276,14 +577,10 @@
                         <p><b>点击次数:</b> <span style="font-size:1.2rem; color:#E11D48; font-weight:bold;">${data.click_count}</span></p>
                         <p><b>创建时间:</b> ${new Date(data.created_at).toLocaleString()}</p>
                     `;
-                } else {
-                    // 失败：提示未找到
-                    resultDiv.className = 'result error';
-                    resultDiv.innerHTML = `<div>❌ 查询失败：${translateError(data.error)}</div>`;
                 }
             } catch (error) {
                 console.error(error);
-                alert("网络请求失败！");
+                showToast("网络请求失败！", true);
             }
         }
 
@@ -313,7 +610,7 @@
                 textArea.select();
                 document.execCommand("copy");
                 document.body.removeChild(textArea);
-                alert("已复制到剪贴板！");
+                showToast("已复制到剪贴板！");
             }
         }
     </script>
