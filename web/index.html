@@ -71,6 +71,37 @@
         .result.error { background: #FEF2F2; border-color: #EF4444; color: #B91C1C; }
         .result a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 1.1rem;}
         .result a:hover { text-decoration: underline; }
+
+        /* 页尾样式 */
+        footer {
+            margin-top: 40px;
+            padding: 20px 0;
+            text-align: center;
+            color: #9CA3AF;
+            font-size: 0.9rem;
+            width: 100%;
+        }
+        footer a {
+            color: #6B7280;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+            margin: 0 4px;
+        }
+        footer a:hover {
+            color: var(--primary); /* 悬停变紫 */
+        }
+        footer .divider {
+            margin: 0 8px;
+            color: #D1D5DB;
+        }
+        footer .social-links {
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
     </style>
 </head>
 <body>
@@ -243,5 +274,28 @@
             }
         }
     </script>
+
+    <!-- 页尾模块 -->
+    <footer>
+        <div>
+            © 2026 sniplink. Built with ❤️ by
+            <a href="https://gitee.com/SupermusicA" target="_blank">Aaj</a>
+        </div>
+
+        <div class="social-links">
+            <!-- Gitee 链接 -->
+            <a href="https://gitee.com/SupermusicA/sniplink" target="_blank">
+                🇨🇳 Gitee 源码
+            </a>
+            <span class="divider">|</span>
+            <!-- GitHub 链接 -->
+            <a href="https://github.com/SuperApeA/sniplink" target="_blank">
+                🌍 GitHub 源码
+            </a>
+            <span class="divider">|</span>
+            <!-- 技术栈声明 -->
+            <a href="https://go.dev" target="_blank">Powered by Go & Gin</a>
+        </div>
+    </footer>
 </body>
 </html>
