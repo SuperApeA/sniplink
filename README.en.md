@@ -19,6 +19,9 @@ A high-concurrency URL shortener service written in Go.
 - **Visit statistics**: In-memory aggregation with scheduled batch flush to the DB — avoids database writes on every redirect, keeping the main path fast.
 - **Engineering quality**: Graceful shutdown, health checks, dynamic rate limiting, fully config-driven.
 - **Deployment**: Multi-stage Docker build, minimal image size, out-of-the-box.
+- **Multi-tenancy & Authentication**: Stateless user authentication implemented with JWT, combined with Bcrypt password salting and hashing to ensure user account security.
+- **Data Isolation**: Introduced a UserID foreign key index and strictly validated resource ownership to completely eliminate horizontal privilege escalation (IDOR) vulnerabilities.
+- **Standardized Error Handling**: A global Error Mapper that converges underlying business sentinel errors into standard HTTP status codes and structured error responses.
 
 ## Key Design Decisions
 
@@ -39,25 +42,26 @@ Client ──> Gin ──> Service ──┬─> Redis (short code → long URL 
 
 ## Project Structure
 
-```
+```text
 sniplink/
 ├── cmd/server/             # Entry point, dependency injection & lifecycle management
 ├── configs/                # Config file templates (config.example.yaml)
 ├── internal/               # Internal business logic (no external imports allowed)
 │   ├── cache/              # Redis cache wrapper
 │   ├── config/             # Viper config loading & parsing
-│   ├── handler/            # HTTP controllers (Gin)
+│   ├── handler/            # HTTP controllers (Gin) & global error mapping
 │   ├── idgen/              # Redis-based distributed ID generator
-│   ├── middleware/         # Rate limiting and other middleware
-│   ├── model/              # GORM database models
+│   ├── middleware/         # Rate limiting, JWT authentication, etc.
+│   ├── model/              # GORM database models (User, Link)
 │   ├── repository/         # MySQL data access layer (DAO)
-│   ├── router/             # Route registration & wiring
-│   └── service/            # Core business logic
+│   ├── router/             # Route registration & wiring (public & protected routes)
+│   ├── service/            # Core business logic & sentinel errors
+│   └── utils/              # Utilities (JWT generation, Bcrypt hashing)
 ├── scripts/                # Environment setup scripts (setup_go_env.sh)
 ├── test/                   # Project tests
 │   ├── benchmark/          # Benchmark scripts & reports
 │   └── cloudflare-tunnel/  # Public network mapping tests
-├── web/                    # Frontend static assets
+├── web/                    # Frontend static assets (index.html, favicon.ico)
 ├── docker-compose.yml      # Local dev middleware orchestration (MySQL/Redis)
 └── Makefile                # Automated build & run scripts
 ```
@@ -131,17 +135,36 @@ https://petite-arnold-novel-mem.trycloudflare.com
 
 ### 4. Test the API (Locally)
 
-**Create a short link:**
-
-```
-curl -X POST http://localhost:8080/api/v1/links \
+**1. User Registration**
+```bash
+curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://go.dev", "custom_code":"golang"}'
+  -d '{"username": "admin", "password": "123456"}'
 ```
 
-**Test the redirect (browser or curl):**
+**2. User Login & Get Token**
+```bash
+curl -X POST http://localhost:8080/api/v1/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "admin", "password": "123456"}'
+# Response: {"token": "eyJhbG..."}
+```
 
-Visit `http://localhost:8080/golang` — it will return `302 Found` and redirect to `https://go.dev`.
+**3. Create a Short Link with Token (Protected Route)**
+```bash
+curl -X POST http://localhost:8080/api/v1/links \
+  -H "Authorization: Bearer <Your-Token>" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://go.dev"}'
+```
+
+**4. Test Redirect (Browser or curl):**
+Visit http://localhost:8080/golang, it will return 302 Found and redirect to https://go.dev.
+
+**5. API Test Screenshots**
+
+![Short link creation & conflict detection](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
+![Short link redirect test](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
 
 ## Configuration
 
@@ -152,10 +175,6 @@ This project uses **Viper** for configuration management:
 
 In production, configuration can be dynamically overridden by injecting environment variables (e.g., `MYSQL_DSN`, `REDIS_ADDR`), enabling image reuse and isolating sensitive information.
 
-## API Test Screenshots
-
-![Short link creation & conflict detection](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
-![Short link redirect test](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
 
 ## Performance Benchmark
 

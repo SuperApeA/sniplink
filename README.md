@@ -17,6 +17,9 @@
 - **访问统计**：内存聚合 + 定时批量刷库，拒绝每次跳转写 DB，保证主链路性能。
 - **工程化**：优雅关闭（Graceful Shutdown）、健康检查、动态限流、配置化驱动。
 - **部署**：多阶段构建 Docker 镜像，极小体积，开箱即用。
+- **多租户与鉴权**：基于 JWT 实现无状态用户认证，结合 Bcrypt 密码加盐哈希，保障用户账户安全。
+- **数据隔离**：引入 UserID 外键索引，严格校验资源归属，彻底杜绝水平越权（IDOR）漏洞。
+- **标准化错误处理**：全局错误映射器（Error Mapper），将底层业务哨兵错误统一收敛为标准的 HTTP 状态码与结构化报错。
 
 ## 关键设计点
 
@@ -37,25 +40,26 @@
 
 ## 项目目录结构
 
-```
+```text
 sniplink/
 ├── cmd/server/             # 程序入口，依赖注入与生命周期管理
 ├── configs/                # 配置文件模板 (config.example.yaml)
 ├── internal/               # 内部业务逻辑（禁止外部 import）
 │   ├── cache/              # Redis 缓存封装
 │   ├── config/             # Viper 配置加载与解析
-│   ├── handler/            # HTTP 控制器 (Gin)
+│   ├── handler/            # HTTP 控制器 (Gin) 与 统一错误映射
 │   ├── idgen/              # 基于 Redis 的分布式发号器
-│   ├── middleware/         # 限流等中间件
-│   ├── model/              # GORM 数据库模型
+│   ├── middleware/         # 限流、JWT 鉴权等全局中间件
+│   ├── model/              # GORM 数据库模型 (User, Link)
 │   ├── repository/         # MySQL 数据访问层 (DAO)
-│   ├── router/             # 路由注册与装配
-│   └── service/            # 核心业务逻辑
+│   ├── router/             # 路由注册与装配 (区分公开与受保护路由)
+│   ├── service/            # 核心业务逻辑与业务哨兵错误定义
+│   └── utils/              # 通用工具包 (JWT 签发、Bcrypt 密码哈希)
 ├── scripts/                # 环境初始化脚本 (setup_go_env.sh)
 ├── test/                   # 项目测试
 │   ├── benchmark/          # 压测脚本与报告
 │   └── cloudflare-tunnel/  # 公网映射测试
-├── web/                    # 前端静态资源
+├── web/                    # 前端静态资源 (index.html, favicon.ico)
 ├── docker-compose.yml      # 本地开发中间件编排 (MySQL/Redis)
 └── Makefile                # 自动化构建与运行脚本
 ```
@@ -125,16 +129,37 @@ https://petite-arnold-novel-mem.trycloudflare.com
 
 ### 4. 测试接口（本地）
 
-**创建短链：**
-
-```
-curl -X POST http://localhost:8080/api/v1/links \
+**1. 用户注册**
+```bash
+curl -X POST http://localhost:8080/api/v1/register \
   -H "Content-Type: application/json" \
-  -d '{"url":"https://go.dev", "custom_code":"golang"}'
+  -d '{"username": "admin", "password": "123456"}'
+```
+**2. 用户登录获取 Token**
+
+```bash
+curl -X POST http://localhost:8080/api/v1/login \
+-H "Content-Type: application/json" \
+-d '{"username": "admin", "password": "123456"}'
+# 响应: {"token": "eyJhbG..."}
 ```
 
-**测试跳转 (浏览器或 curl)：**
+**3. 携带 Token 创建短链（受保护路由）**
+
+```bash
+curl -X POST http://localhost:8080/api/v1/links \
+-H "Authorization: Bearer <你的Token>" \
+-H "Content-Type: application/json" \
+-d '{"url": "https://go.dev"}'
+```
+
+**4. 测试跳转 (浏览器或 curl)：**
 访问 `http://localhost:8080/golang`，将返回 `302 Found` 并跳转至 `https://go.dev`。
+
+**5. 接口测试示例**
+
+![短链创建与冲突检测](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
+![短链跳转测试](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
 
 ## 配置管理
 
@@ -143,12 +168,6 @@ curl -X POST http://localhost:8080/api/v1/links \
 2. **环境变量覆盖**（生产部署）
 
 生产环境可通过注入环境变量动态替换配置（如 `MYSQL_DSN`, `REDIS_ADDR` 等），实现镜像复用与敏感信息隔离。
-
-
-## 接口测试示例
-
-![短链创建与冲突检测](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
-![短链跳转测试](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
 
 ## 性能压测 (Benchmark)
 
