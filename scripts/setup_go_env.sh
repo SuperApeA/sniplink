@@ -5,13 +5,14 @@ echo "Updating apt sources..."
 sudo apt update
 
 echo "Installing Go(1.22)..."
-sudo apt install golang-1.22
+sudo apt install -y -q golang-1.22
+# 默认会安装到目录/usr/lib/go-1.22
 
 echo "Setting up Go proxy..."
-go env -w GO111MODULE=on
-go env -w GOPROXY=https://goproxy.cn,direct
+/usr/lib/go-1.22/bin/go env -w GO111MODULE=on
+/usr/lib/go-1.22/bin/go env -w GOPROXY=https://goproxy.cn,direct
 
 echo "Installing build-essential (make, gcc, g++)..."
-sudo apt install -y build-essential
+sudo apt install -y build-essential -y
 
 echo "Environment setup complete! Run 'go version' to verify."
