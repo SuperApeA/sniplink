@@ -6,6 +6,7 @@ default: help
 # 显示帮助菜单
 help:
 	@echo "sniplink 项目常用指令："
+	@echo "  restart              - 快速重启应用（热更新代码）"
 	@echo "  make tidy            - 整理依赖并格式化代码"
 	@echo "  make run             - 本地运行服务 (需先 make docker-up 启动中间件)"
 	@echo "  make test            - 运行单元测试并输出覆盖率"
@@ -18,9 +19,14 @@ help:
 	@echo "  make docker-logs     - 查看全容器化 app 服务的实时日志"
 	@echo "  make docker-clean    - 彻底清理容器、网络和数据卷 (⚠️清空数据库)"
 
-# 开发时运行（本地跑代码）
+# 快速重启应用（热更新代码）
+restart:
+	docker compose up -d --build app
+	@echo "✅ 项目已启动，请访问 http://localhost:8080"
+
+# 开发时运行（本地跑代码，自动加载 .env 文件）
 run:
-	go run ./cmd/server
+	set -a && . ./.env && set +a && go run ./cmd/server
 
 # 整理依赖并格式化代码
 tidy:
