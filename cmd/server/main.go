@@ -20,7 +20,6 @@ import (
 	"sniplink/internal/config"
 	"sniplink/internal/handler"
 	"sniplink/internal/idgen"
-	"sniplink/internal/model"
 	"sniplink/internal/repository"
 	"sniplink/internal/router"
 	"sniplink/internal/service"
@@ -74,22 +73,7 @@ func initMySQL(cfg *config.Config) *gorm.DB {
 	if err != nil {
 		log.Fatalf("connect mysql failed: %v", err)
 	}
-
-	// TODO: 生产环境应删掉 AutoMigrate，改用 golang-migrate 等工具
-	migrateTable(db)
 	return db
-}
-
-// migrateTable 建表
-func migrateTable(db *gorm.DB) {
-	// user表
-	if err := db.AutoMigrate(&model.User{}); err != nil {
-		log.Fatalf("migrate table user failed: %v", err)
-	}
-	// link表
-	if err := db.AutoMigrate(&model.Link{}); err != nil {
-		log.Fatalf("migrate table link failed: %v", err)
-	}
 }
 
 // initRedis 初始化 Redis 客户端
