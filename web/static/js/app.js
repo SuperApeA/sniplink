@@ -264,6 +264,11 @@ async function queryLink() {
         return;
     }
 
+    if (code.includes('http://') || code.includes('https://') || code.includes('/')) {
+        showToast("您输入的是长链接，请输入生成过的短码！", true);
+        return;
+    }
+
     try {
         const token = localStorage.getItem('token');
         if (!token) {
