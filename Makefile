@@ -1,9 +1,24 @@
-.PHONY: run build test bench clean tidy docker-up docker-down build-linux
+.PHONY: help run build test bench clean tidy docker-up docker-down docker-all-up docker-all-down docker-logs docker-clean build-linux
 
-# 默认执行 run
-default: run
+# 默认显示帮助信息
+default: help
 
-# 开发时运行
+# 显示帮助菜单
+help:
+	@echo "sniplink 项目常用指令："
+	@echo "  make tidy            - 整理依赖并格式化代码"
+	@echo "  make run             - 本地运行服务 (需先 make docker-up 启动中间件)"
+	@echo "  make test            - 运行单元测试并输出覆盖率"
+	@echo "  make build           - 编译当前系统的二进制文件"
+	@echo "  make build-linux     - 编译 Linux 生产环境二进制文件 (交叉编译+瘦身)"
+	@echo "  make docker-up       - 仅启动本地开发所需的 MySQL/Redis 容器"
+	@echo "  make docker-down     - 停止本地开发的 MySQL/Redis 容器"
+	@echo "  make docker-all-up   - 一键构建并启动整个项目 (Go+MySQL+Redis 全容器化)"
+	@echo "  make docker-all-down - 停止并移除整个项目的容器和网络"
+	@echo "  make docker-logs     - 查看全容器化 app 服务的实时日志"
+	@echo "  make docker-clean    - 彻底清理容器、网络和数据卷 (⚠️清空数据库)"
+
+# 开发时运行（本地跑代码）
 run:
 	go run ./cmd/server
 
@@ -16,7 +31,7 @@ tidy:
 build:
 	go build -o sniplink ./cmd/server
 
-# 编译 Linux 可执行文件（用于生产部署，面试可讲交叉编译）
+# 编译 Linux 可执行文件（用于生产部署）
 build-linux:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o sniplink-linux ./cmd/server
 
@@ -24,24 +39,39 @@ build-linux:
 test:
 	go test -v -cover ./...
 
-# 跑性能压测（结合你之前写的压测脚本）
+# 跑性能压测
 bench:
-	@echo "开始压测跳转接口 http://localhost:8080/1 ..."
-	wrk -t4 -c100 -d10s http://localhost:8080/1
+	@echo "开始压测跳转接口 http://localhost:8080/golang ..."
+	wrk -t4 -c100 -d10s --latency http://localhost:8080/golang
 
-# 启动基础依赖服务
+# ================= Docker 开发指令 =================
+# 仅启动基础依赖 (MySQL 和 Redis)，供本地开发时使用
 docker-up:
-	docker compose up -d
-	docker ps -a | grep sniplink
+	docker compose up -d mysql redis
 
-# 停止并清理容器
+# 停止基础依赖
 docker-down:
+	docker compose stop mysql redis
+
+# ================= Docker 全容器指令 =================
+# 一键构建并启动所有服务 (Go + MySQL + Redis)
+docker-all-up:
+	docker compose up -d --build
+	@echo "✅ 项目已启动，请访问 http://localhost:8080"
+
+# 停止并移除所有服务
+docker-all-down:
 	docker compose down
 
-# 建立表结构
-migrate:
-	mysql -h 127.0.0.1 -u root -proot sniplink < scripts/migrate.sql
+# 查看 app 容器日志
+docker-logs:
+	docker compose logs -f app
 
-# 清理编译产物
+# 彻底清理（包含数据卷，警告：会清空数据库数据）
+docker-clean:
+	docker compose down -v
+	@echo "🧹 已彻底清理容器、网络及数据卷"
+
+# 清理本地编译产物
 clean:
 	rm -f sniplink sniplink-linux

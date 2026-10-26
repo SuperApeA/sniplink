@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS `links` (
+CREATE TABLE IF NOT EXISTS `link` (
     `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `code` varchar(16) COLLATE utf8mb4_bin NOT NULL COMMENT '短码',
     `url` varchar(2048) NOT NULL COMMENT '原始长链接',

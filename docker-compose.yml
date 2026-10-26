@@ -1,26 +1,55 @@
 name: sniplink
+
 services:
+  # ================= sniplink 服务 =================
+  app:
+    build: .
+    container_name: sniplink-app
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      # 利用 .env 里的变量，拼接出容器内专用的 DSN
+      - MYSQL_DSN=root:${MYSQL_PASSWORD}@tcp(mysql:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local
+      - REDIS_ADDR=redis:6379
+      # 顺便把 jwt 密钥也覆盖一下
+      - SNIPLINK_JWT_SECRET=${JWT_SECRET}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - sniplink
+
+  # ================= MySQL 依赖 =================
   mysql:
     image: mysql:8.0
     container_name: sniplink-mysql
     command: --default-authentication-plugin=mysql_native_password
     environment:
-      MYSQL_ROOT_PASSWORD: root #mysql的密码
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: sniplink
     ports:
       - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      # TODO: 开发阶段代码里用了 AutoMigrate，生产阶段要删除AutoMigrate
+      # 首次启动时自动执行建表脚本
+      - ./scripts/migrate.sql:/docker-entrypoint-initdb.d/migrate.sql
     networks:
       - sniplink
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
       interval: 5s
+      timeout: 3s
       retries: 10
 
+  # ================= Redis 依赖 =================
   redis:
     image: redis:7-alpine
     container_name: sniplink-redis
+    # 开启 AOF 持久化，防止发号器数据丢失
     command: ["redis-server", "--appendonly", "yes", "--no-appendfsync-on-rewrite", "yes"] # 防止 AOF 后台重写时阻塞 Redis 主线程
     ports:
       - "127.0.0.1:6379:6379"
@@ -29,6 +58,7 @@ services:
     networks:
       - sniplink
 
+# ================= 数据卷与网络 =================
 volumes:
   mysql_data:
   redis_data:
