@@ -45,10 +45,11 @@ services:
     networks:
       - sniplink
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 --port=3306 -u root -p$${MYSQL_ROOT_PASSWORD} -e 'SELECT 1'"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start-period: 10s # 先等待10s，等mysql服务先拉起来
 
   # ================= Redis 依赖 =================
   redis:
