@@ -26,6 +26,9 @@ type SniplinkConfig struct {
 	Addr              string        `mapstructure:"addr"`
 	JwtSecret         string        `mapstructure:"jwt_secret"`
 	JwtExpirationTime time.Duration `mapstructure:"jwt_expiration_time"`
+	// LinkDefaultTTL 短链默认有效期。0 表示不设置默认有效期（创建时若不指定则为永久）。
+	// 注意：jwt_expiration_time 是登录令牌的过期时间，与本字段无关。
+	LinkDefaultTTL time.Duration `mapstructure:"link_default_ttl"`
 	ReadHeaderTimeout time.Duration `mapstructure:"read_header_timeout"`
 	RateLimitRps      float64       `mapstructure:"rate_limit_rps"`
 	RateLimitBurst    int           `mapstructure:"rate_limit_burst"`

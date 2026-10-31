@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sniplink - 我的短链</title>
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/components.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+
+    <!-- Toast 提示容器 -->
+    <div id="toast">提示信息</div>
+
+    <!-- 顶部用户状态栏 -->
+    <div class="user-bar" id="userBar">
+        <div class="user-info">
+            <span>👤 欢迎回来，<span id="displayUsername"></span></span>
+            <button class="btn-text" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <h1>sniplink ✂️</h1>
+    <p class="subtitle">我的全部短链</p>
+
+    <!-- 我的短链列表 -->
+    <div class="card active links-page-card" id="listCard">
+        <div class="card-head">
+            <h2>📋 我的短链</h2>
+            <a href="/dashboard.html" class="btn-link">➕ 新建短链</a>
+        </div>
+        <div id="myLinks" class="links-table-wrap"></div>
+    </div>
+
+    <!-- 页尾模块 -->
+    <footer>
+        <div>
+            © 2026 sniplink. Built with ❤️ by
+            <a href="https://gitee.com/SupermusicA" target="_blank">Aaj</a>
+        </div>
+
+        <div class="social-links">
+            <a href="https://gitee.com/SupermusicA/sniplink" target="_blank">🇨🇳 Gitee 源码</a>
+            <span class="divider">|</span>
+            <a href="https://github.com/SuperApeA/sniplink" target="_blank">🌍 GitHub 源码</a>
+            <span class="divider">|</span>
+            <a href="https://go.dev" target="_blank">Powered by Go &amp; Gin</a>
+        </div>
+    </footer>
+
+    <!-- 脚本按依赖顺序加载：api -> ui -> auth -> links -> 入口 -->
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/ui.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/links.js"></script>
+    <script src="/static/js/mylinks.js"></script>
+</body>
+</html>

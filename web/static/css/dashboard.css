@@ -1,0 +1,78 @@
+/* 我的短链列表 */
+.links-table-wrap {
+    margin-top: 10px;
+    overflow-x: auto;
+}
+.links-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+.links-table th, .links-table td {
+    text-align: left;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+}
+.links-table th {
+    color: #6B7280;
+    font-weight: 600;
+    background: #F9FAFB;
+}
+.links-table tr:hover td { background: #F9FAFB; }
+.links-table td.url-cell {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.links-table a { color: var(--primary); text-decoration: none; }
+.links-table a:hover { text-decoration: underline; }
+
+/* 列表行内删除按钮 */
+.btn-del {
+    width: auto;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    background: #EF4444;
+    border-radius: 6px;
+}
+.btn-del:hover { background: #DC2626; }
+
+.empty-tip {
+    color: #6B7280;
+    font-size: 0.9rem;
+    margin: 8px 0;
+}
+
+/* ===== 我的短链管理页：放宽容器，避免列拥挤换行 ===== */
+/* 该页用更宽的卡片，吃满右侧空白空间 */
+.card.links-page-card {
+    max-width: 1080px;
+}
+
+/* 表头与单元格统一单行显示，杜绝「点击/状态/操作」竖排与内容折行成两行 */
+.links-table th,
+.links-table td {
+    white-space: nowrap;
+    padding: 12px 10px;
+}
+
+/* 短链列：占比最宽，链接不折行；过长时省略号收尾，给复制按钮留位置 */
+.links-table th:nth-child(1),
+.links-table td:nth-child(1) {
+    width: 32%;
+}
+.links-table .short-link {
+    display: inline-block;
+    max-width: calc(100% - 56px);
+    vertical-align: middle;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: normal;
+}
+
+/* 原始链接列：超长 URL 省略，避免撑破表格 */
+.links-table td.url-cell {
+    max-width: 240px;
+}

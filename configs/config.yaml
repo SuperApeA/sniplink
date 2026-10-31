@@ -2,7 +2,8 @@ sniplink:
   addr: ":8080"
   # Docker 跑起来时jwt_secret会被环境变量强行覆盖掉，这里只是示例
   jwt_secret: "my-super-secret-key-123456"
-  jwt_expiration_time: "30m" # token过期时间
+  jwt_expiration_time: "30m" # 登录令牌(Token)过期时间，与短链有效期无关
+  link_default_ttl: "720h" # 短链默认有效期，30天(720h)。0 表示默认永久；前端不传 expire_in 时生效
   read_header_timeout: "5s"
   rate_limit_rps: 800 # 每秒允许通过多少个请求
   rate_limit_burst: 1600 # 瞬间通过的最大请求峰值，建议设为rate_limit_rps的两倍

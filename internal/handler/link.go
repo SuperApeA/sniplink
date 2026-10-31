@@ -25,7 +25,11 @@ func NewLinkHandler(svc *service.LinkService, cfg *config.Config) *LinkHandler {
 type CreateLinkRequest struct {
 	URL        string `json:"url" binding:"required"`
 	CustomCode string `json:"custom_code"`
-	ExpireIn   int64  `json:"expire_in"` // 秒,0 表示永久
+	// ExpireIn 单位秒：
+	//   -1 => 永久（不失效）
+	//    0 => 使用配置中的默认有效期 (sniplink.link_default_ttl)；配置为 0 时即永久
+	//   >0 => 指定秒数，上限 365 天
+	ExpireIn int64 `json:"expire_in"`
 }
 
 type CreateLinkResponse struct {
@@ -42,13 +46,19 @@ func (h *LinkHandler) CreateLink(c *gin.Context) {
 		return
 	}
 
+	// expire_in 语义：-1 永久 / 0 用配置默认 / >0 指定秒数(上限 365 天)
 	var ttl time.Duration
-	if req.ExpireIn > 0 {
+	switch {
+	case req.ExpireIn == -1:
+		ttl = 0 // 显式永久
+	case req.ExpireIn > 0:
 		if req.ExpireIn > int64((365*24*time.Hour)/time.Second) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "expire_in too large"})
 			return
 		}
 		ttl = time.Duration(req.ExpireIn) * time.Second
+	default: // req.ExpireIn == 0：使用配置默认有效期
+		ttl = h.cfg.Sniplink.LinkDefaultTTL
 	}
 
 	// 安全提取 user_id
@@ -177,7 +187,8 @@ func (h *LinkHandler) HandleShort(c *gin.Context) {
 	}
 
 	path := strings.Trim(c.Request.URL.Path, "/")
-	if path == "" || strings.Contains(path, "/") || len(path) > 16 {
+	// 含 "/" 视为多级路径、含 "." 视为静态资源(如 xxx.html/xxx.css)，均不作为短码处理
+	if path == "" || strings.Contains(path, "/") || strings.Contains(path, ".") || len(path) > 16 {
 		c.String(http.StatusNotFound, "not found")
 		return
 	}

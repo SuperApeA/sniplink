@@ -29,7 +29,7 @@ func (r *LinkRepo) FindByCode(ctx context.Context, code string) (*model.Link, er
 
 func (r *LinkRepo) FindByUserID(ctx context.Context, userID uint64) (*[]model.Link, error) {
 	var links []model.Link
-	if err := r.db.WithContext(ctx).Model(model.Link{UserID: userID}).Find(links).Error; err != nil {
+	if err := r.db.WithContext(ctx).Where("user_id = ?", userID).Find(&links).Error; err != nil {
 		return nil, err
 	}
 	return &links, nil

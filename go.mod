@@ -12,6 +12,11 @@ require (
 	golang.org/x/time v0.8.0
 	gorm.io/driver/mysql v1.5.6
 	gorm.io/gorm v1.25.10
+
+	// 测试依赖：用于在无真实 Redis 的情况下运行缓存/发号器相关单测
+	github.com/alicebob/miniredis/v2 v2.33.0
+	// 测试依赖：内存 SQLite，用于在无真实 MySQL 的情况下构造数据跑 service/handler 单测（纯 Go，无需 CGO）
+	github.com/glebarez/sqlite v1.11.0
 )
 
 require (

@@ -1,13 +1,27 @@
 sniplink:
-  addr: ":8080"
-  base_url: "http://localhost:8080"
-  read_header_timeout: "5s"
+  addr: ":8080"                       # HTTP 监听地址
+  jwt_secret: "change-me-in-production"   # JWT 签名密钥，生产务必通过环境变量 SNIPLINK_JWT_SECRET 覆盖
+  jwt_expiration_time: "30m"          # 登录令牌(Token)过期时间，与短链有效期无关
+  link_default_ttl: "720h"             # 短链默认有效期，30天(720h)；0 表示默认永久（前端不传 expire_in 时生效）
+  read_header_timeout: "5s"           # 读取请求头超时
+  rate_limit_rps: 800                 # 令牌桶限流：每秒允许通过请求数
+  rate_limit_burst: 1600              # 令牌桶突发容量，建议为 rate_limit_rps 的两倍
+  log_mod: "debug"                    # 日志模式：debug | release | test
+
 mysql:
-  mysql_dsn: "root:root@tcp(127.0.0.1:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local"
+  dsn: "root:root@tcp(127.0.0.1:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local"
+
 redis:
-  redis_addr: "127.0.0.1:6379"
-  redis_password: ""
-  redis_db: 0
-  redis_ping_timeout: "5s"
-  cache_ttl: "1h"           # 注意，time.Duration 在 yaml 里通常写成字符串，Viper 可以解析
-  empty_cache_ttl: "60s"
+  addr: "127.0.0.1:6379"
+  password: ""
+  db: 0
+  pool_size: 200                     # 最大连接数
+  min_idle_conns: 10                 # 最小空闲连接数（预热）
+  dial_timeout: "5s"                 # 建立连接超时
+  read_timeout: "3s"                 # 读超时
+  write_timeout: "3s"                # 写超时
+  pool_timeout: "4s"                 # 连接池满时等待超时
+  ping_timeout: "5s"
+  idgen_key: "sniplink:idgen"        # Redis 发号器 key
+  cache_ttl: "1h"                    # 短链缓存 TTL
+  empty_cache_ttl: "60s"             # 空值缓存 TTL（防穿透）

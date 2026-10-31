@@ -57,8 +57,11 @@ func setStaticFile(r *gin.Engine) {
 	// 1.浏览器标签页展示的小图标
 	r.StaticFile("/favicon.ico", "./web/favicon.ico")
 
-	// 2. 把根路径映射到 index.html
+	// 2. 公开页（登录/注册）、控制台页与短链管理页
 	r.StaticFile("/", "./web/index.html")
+	r.StaticFile("/index.html", "./web/index.html")
+	r.StaticFile("/dashboard.html", "./web/dashboard.html")
+	r.StaticFile("/links.html", "./web/links.html")
 
 	// 3. 把 /static 映射到 web/static 目录（挂载整个静态资源文件夹）
 	r.Static("/static", "./web/static")
