@@ -49,7 +49,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start-period: 10s # 先等待10s，等mysql服务先拉起来
+      start_period: 10s # 先等待10s，等mysql服务先拉起来
 
   # ================= Redis 依赖 =================
   redis:

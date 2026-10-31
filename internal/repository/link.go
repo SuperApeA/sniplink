@@ -27,6 +27,14 @@ func (r *LinkRepo) FindByCode(ctx context.Context, code string) (*model.Link, er
 	return &l, nil
 }
 
+func (r *LinkRepo) FindByUserID(ctx context.Context, userID uint64) (*[]model.Link, error) {
+	var links []model.Link
+	if err := r.db.WithContext(ctx).Model(model.Link{UserID: userID}).Find(links).Error; err != nil {
+		return nil, err
+	}
+	return &links, nil
+}
+
 func (r *LinkRepo) IncrClick(ctx context.Context, code string, delta int64) error {
 	return r.db.WithContext(ctx).
 		Model(&model.Link{}).

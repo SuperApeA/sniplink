@@ -35,7 +35,7 @@ type CreateLinkResponse struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
-func (h *LinkHandler) Create(c *gin.Context) {
+func (h *LinkHandler) CreateLink(c *gin.Context) {
 	var req CreateLinkRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
@@ -71,6 +71,7 @@ func (h *LinkHandler) Create(c *gin.Context) {
 	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
 		scheme = "https"
 	}
+	// TODO: 这里后续如果配置了多个域名的话，这里其实可以设置成其他域名，多个服务器都用来解析跳转服务
 	// 动态获取当前请求的 Host (比如 localhost:8080 或 xxx.trycloudflare.com)
 	host := c.Request.Host
 	// 拼装完整的短链
@@ -84,7 +85,7 @@ func (h *LinkHandler) Create(c *gin.Context) {
 	})
 }
 
-func (h *LinkHandler) Get(c *gin.Context) {
+func (h *LinkHandler) GetLink(c *gin.Context) {
 	// 安全提取 user_id
 	userIDVal, exists := c.Get("user_id")
 	if !exists {
@@ -116,7 +117,7 @@ func (h *LinkHandler) Get(c *gin.Context) {
 	})
 }
 
-func (h *LinkHandler) Delete(c *gin.Context) {
+func (h *LinkHandler) DeleteLink(c *gin.Context) {
 	// 安全提取 user_id
 	userIDVal, exists := c.Get("user_id")
 	if !exists {
@@ -145,6 +146,26 @@ func (h *LinkHandler) Delete(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *LinkHandler) GetUserLinks(c *gin.Context) {
+	// 安全提取 user_id
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID := userIDVal.(uint64)
+
+	links, err := h.svc.GetUserLinks(c.Request.Context(), userID)
+	if err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"links": links,
+	})
 }
 
 // HandleShort 作为 NoRoute 兜底处理短链跳转。

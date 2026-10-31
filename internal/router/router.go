@@ -27,7 +27,7 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	// 3. API 路由组，路由注册
+	// 3. API 路由组，路由注册，添加限速中间件
 	api := r.Group("/api/v1", middleware.RateLimit(cfg.Sniplink.RateLimitRps, cfg.Sniplink.RateLimitBurst))
 	{
 		// 3.1 公开路由（不需要登录）
@@ -35,17 +35,15 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		api.POST("/login", userHandler.Login)
 	}
 
-	// 3.2 受保护路由（必须携带有效 Token）
+	// 3.2 受保护路由（必须携带有效 Token），添加鉴权中间件
 	protected := r.Group("/api/v1")
 	protected.Use(middleware.JWTAuth(cfg.Sniplink.JwtSecret))
 	{
 		// TODO: 后续把url改成link，前后端都要改
-		protected.POST("/links", linkHandle.Create)
-		protected.GET("/links/:code", linkHandle.Get)
-		protected.DELETE("/links/:code", linkHandle.Delete)
-
-		// TODO: 查看个人的所有短链
-		// protected.GET("/my/links", h.GetUserLinks)
+		protected.POST("/links", linkHandle.CreateLink)
+		protected.GET("/links/:code", linkHandle.GetLink)
+		protected.DELETE("/links/:code", linkHandle.DeleteLink)
+		protected.GET("/links/my_links", linkHandle.GetUserLinks)
 	}
 
 	// 4.兜底路由：短链跳转，所有未匹配的 GET 请求按短码处理

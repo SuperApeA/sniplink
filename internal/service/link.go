@@ -156,6 +156,17 @@ func (s *LinkService) Get(ctx context.Context, code string) (*model.Link, error)
 	return l, nil
 }
 
+func (s *LinkService) GetUserLinks(ctx context.Context, userID uint64) (*[]model.Link, error) {
+	links, err := s.repo.FindByUserID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return links, nil
+}
+
 func (s *LinkService) Delete(ctx context.Context, code string) error {
 	if err := s.repo.DeleteByCode(ctx, code); err != nil {
 		return err
