@@ -1,0 +1,237 @@
+package service
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/alicebob/miniredis/v2"
+	"github.com/glebarez/sqlite"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"sniplink/internal/cache"
+	"sniplink/internal/config"
+	"sniplink/internal/idgen"
+	"sniplink/internal/model"
+	"sniplink/internal/repository"
+)
+
+// newTestDB 用内存 SQLite 构造测试数据，避免依赖真实 MySQL。
+// 注意：model.Link 的 gorm tag 含 MySQL 专属 collation，故手动建表而非 AutoMigrate；
+// 只要列名与 model 字段的 snake_case 默认映射保持一致，运行时 CRUD 即可正常工作。
+func newTestDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	// 单连接，保证内存库在连接池复用期间不丢失
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(1)
+	}
+	ddl := `CREATE TABLE links (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		code VARCHAR(16) NOT NULL UNIQUE,
+		url VARCHAR(2048) NOT NULL,
+		click_count BIGINT NOT NULL DEFAULT 0,
+		expires_at DATETIME,
+		user_id BIGINT NOT NULL,
+		created_at DATETIME NOT NULL,
+		updated_at DATETIME NOT NULL
+	);`
+	if err := db.Exec(ddl).Error; err != nil {
+		t.Fatalf("create table: %v", err)
+	}
+	return db
+}
+
+// newTestService 用「内存 SQLite + miniredis」构造真实依赖，供单元测试使用。
+func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB, func()) {
+	t.Helper()
+	db := newTestDB(t)
+	repo := repository.NewLinkRepo(db)
+
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatalf("miniredis 启动失败: %v", err)
+	}
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	linkCache := cache.NewLinkCache(rdb)
+	gen := idgen.New(rdb, "test:idgen")
+	cfg := &config.Config{
+		Redis: config.RedisConfig{
+			CacheTTL:      time.Hour,
+			EmptyCacheTTL: time.Minute,
+		},
+	}
+	svc := NewLinkService(repo, linkCache, gen, cfg)
+	cleanup := func() {
+		svc.Close()
+		_ = rdb.Close()
+		mr.Close()
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	}
+	return svc, repo, db, cleanup
+}
+
+// ---------- 纯函数测试 ----------
+
+func TestNormalizeURL(t *testing.T) {
+	cases := []struct {
+		in      string
+		wantErr bool
+	}{
+		{"https://go.dev", false},
+		{"http://example.com/path?q=1", false},
+		{"", true},
+		{"ftp://x.com", true}, // 非法 scheme
+		{"go.dev", true},      // 无 scheme
+		{"https://", true},    // 无 host
+	}
+	for _, c := range cases {
+		_, err := normalizeURL(c.in)
+		if (err != nil) != c.wantErr {
+			t.Errorf("normalizeURL(%q): err=%v, wantErr=%v", c.in, err, c.wantErr)
+		}
+	}
+}
+
+func TestValidCustomCode(t *testing.T) {
+	if err := validCustomCode("golang"); err != nil {
+		t.Errorf("golang 应为合法: %v", err)
+	}
+	if err := validCustomCode("a_b-1"); err != nil {
+		t.Errorf("a_b-1 应为合法: %v", err)
+	}
+	if err := validCustomCode("api"); err != ErrReservedCode {
+		t.Errorf("api 应为保留字, got %v", err)
+	}
+	if err := validCustomCode("bad code"); err != ErrInvalidCode {
+		t.Errorf("含空格应为非法, got %v", err)
+	}
+	if err := validCustomCode("a/b"); err != ErrInvalidCode {
+		t.Errorf("含斜杠应为非法, got %v", err)
+	}
+}
+
+// ---------- 业务方法测试 ----------
+
+func TestShortenCustomCodeTaken(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "taken", URL: "https://a.com", UserID: 1})
+
+	_, err := svc.Shorten(context.Background(), "https://b.com", "taken", 0, 1)
+	if err != ErrCodeTaken {
+		t.Fatalf("期望 ErrCodeTaken, 实际 %v", err)
+	}
+}
+
+func TestShortenAutoGenerate(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	link, err := svc.Shorten(context.Background(), "https://go.dev", "", 0, 42)
+	if err != nil {
+		t.Fatalf("Shorten: %v", err)
+	}
+	if link.Code == "" {
+		t.Fatal("生成的短码为空")
+	}
+	if link.UserID != 42 {
+		t.Fatalf("UserID=%d", link.UserID)
+	}
+	if link.URL != "https://go.dev" {
+		t.Fatalf("URL=%s", link.URL)
+	}
+
+	link2, err := svc.Shorten(context.Background(), "https://x.com", "", 0, 42)
+	if err != nil {
+		t.Fatalf("Shorten2: %v", err)
+	}
+	if link2.Code == link.Code {
+		t.Fatal("两次自动生成应得到不同短码")
+	}
+}
+
+func TestShortenInvalidURL(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+	if _, err := svc.Shorten(context.Background(), "not-a-url", "", 0, 1); err != ErrInvalidURL {
+		t.Fatalf("期望 ErrInvalidURL, 实际 %v", err)
+	}
+}
+
+func TestResolveCacheAside(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "abc", URL: "https://target.com", UserID: 1})
+
+	// 第一次：回源 DB
+	u, err := svc.Resolve(context.Background(), "abc")
+	if err != nil || u != "https://target.com" {
+		t.Fatalf("resolve1: u=%q err=%v", u, err)
+	}
+	// 第二次：命中缓存
+	u, err = svc.Resolve(context.Background(), "abc")
+	if err != nil || u != "https://target.com" {
+		t.Fatalf("resolve2(缓存): u=%q err=%v", u, err)
+	}
+}
+
+func TestResolveNotFoundAndCachePenetration(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	if _, err := svc.Resolve(context.Background(), "nope"); err != ErrNotFound {
+		t.Fatalf("期望 ErrNotFound, 实际 %v", err)
+	}
+	// 第二次应命中空值缓存，不再回源
+	if _, err := svc.Resolve(context.Background(), "nope"); err != ErrNotFound {
+		t.Fatalf("期望命中空值缓存 ErrNotFound, 实际 %v", err)
+	}
+}
+
+func TestResolveExpired(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	past := time.Now().Add(-time.Hour)
+	db.Create(&model.Link{Code: "exp", URL: "https://x.com", UserID: 1, ExpiresAt: &past})
+
+	if _, err := svc.Resolve(context.Background(), "exp"); err != ErrNotFound {
+		t.Fatalf("过期短链应返回 ErrNotFound, 实际 %v", err)
+	}
+}
+
+func TestGetUserLinks(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "a", UserID: 1})
+	db.Create(&model.Link{Code: "b", UserID: 2})
+
+	links, err := svc.GetUserLinks(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if len(*links) != 1 {
+		t.Fatalf("用户 1 应只有 1 条短链, 实际 %d", len(*links))
+	}
+}
+
+func TestDelete(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "d", UserID: 1})
+
+	if err := svc.Delete(context.Background(), "d"); err != nil {
+		t.Fatalf("delete %v", err)
+	}
+	var cnt int64
+	db.Model(&model.Link{}).Where("code = ?", "d").Count(&cnt)
+	if cnt != 0 {
+		t.Fatal("短链未被删除")
+	}
+}
