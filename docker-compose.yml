@@ -3,11 +3,16 @@ name: sniplink
 services:
   # ================= sniplink 服务 =================
   app:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sniplink-app:latest
     container_name: sniplink-app
     restart: always
     ports:
       - "8080:8080"
+    env_file:
+      - .env
     environment:
       # 利用 .env 里的变量，拼接出容器内专用的 DSN
       - MYSQL_DSN=root:${MYSQL_PASSWORD}@tcp(mysql:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local
