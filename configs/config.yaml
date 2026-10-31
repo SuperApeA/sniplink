@@ -2,6 +2,7 @@ sniplink:
   addr: ":8080"
   # Docker 跑起来时jwt_secret会被环境变量强行覆盖掉，这里只是示例
   jwt_secret: "my-super-secret-key-123456"
+  jwt_expiration_time: "30m" # token过期时间
   read_header_timeout: "5s"
   rate_limit_rps: 800 # 每秒允许通过多少个请求
   rate_limit_burst: 1600 # 瞬间通过的最大请求峰值，建议设为rate_limit_rps的两倍
@@ -14,7 +15,7 @@ redis:
   addr: "127.0.0.1:6379"
   password: ""
   db: 0
-  pool_size: 200 # 最大连接数。根据你的 QPS 估算，一般 100-500 足够
+  pool_size: 200 # 最大连接数。根据 QPS 估算，一般 100-500 足够
   min_idle_conns: 10 # 最小空闲连接数。提前建好连接（预热），防止突发流量时频繁建连导致延迟抖动
   dial_timeout: "5s" # 建立连接超时
   read_timeout: "3s" # 读超时

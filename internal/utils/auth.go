@@ -8,10 +8,10 @@ import (
 )
 
 // GenerateToken 签发 JWT Token
-func GenerateToken(userID uint64, secret string) (string, error) {
+func GenerateToken(userID uint64, secret string, expTime time.Duration) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": userID,
-		"exp":     time.Now().Add(2 * time.Hour).Unix(), // 2小时过期
+		"exp":     time.Now().Add(expTime).Unix(),
 	})
 	return token.SignedString([]byte(secret))
 }

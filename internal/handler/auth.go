@@ -98,7 +98,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	// 获取token
-	tokenString, err := utils.GenerateToken(user.ID, h.cfg.Sniplink.JwtSecret)
+	tokenString, err := utils.GenerateToken(user.ID, h.cfg.Sniplink.JwtSecret, h.cfg.Sniplink.JwtExpirationTime)
 	if err != nil {
 		status, msg := mapErr(service.ErrTokenGeneration)
 		c.JSON(status, gin.H{"error": msg})

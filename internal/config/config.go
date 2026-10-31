@@ -25,6 +25,7 @@ type Config struct {
 type SniplinkConfig struct {
 	Addr              string        `mapstructure:"addr"`
 	JwtSecret         string        `mapstructure:"jwt_secret"`
+	JwtExpirationTime time.Duration `mapstructure:"jwt_expiration_time"`
 	ReadHeaderTimeout time.Duration `mapstructure:"read_header_timeout"`
 	RateLimitRps      float64       `mapstructure:"rate_limit_rps"`
 	RateLimitBurst    int           `mapstructure:"rate_limit_burst"`
