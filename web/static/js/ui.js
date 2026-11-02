@@ -155,13 +155,12 @@ function stripProtocol(value) {
 }
 
 function siteHost() {
-  // TODO(domain): 演示模式展示用 sniplink.app,正式部署后换成真实域名
-  return DEMO ? "sniplink.app" : window.location.host;
+  // 直接取当前访问域名：演示与生产表现一致，短链展示永远跟着真实域名走
+  return window.location.host;
 }
 
 function siteOrigin() {
-  // TODO(domain): 同 siteHost,演示域名待替换
-  return DEMO ? "https://sniplink.app" : window.location.origin;
+  return window.location.origin;
 }
 
 function getGreeting() {
@@ -338,6 +337,10 @@ function initGlobalUI() {
 
   const today = document.getElementById("today");
   if (today) today.textContent = formatToday();
+
+  // 首页剪断动画：短链域名跟随当前访问地址（本地/线上自动适配）
+  const snapHost = document.getElementById("snapHost");
+  if (snapHost) snapHost.textContent = window.location.host || "localhost";
 
   initUserMenu();
 

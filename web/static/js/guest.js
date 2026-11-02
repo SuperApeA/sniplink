@@ -122,7 +122,7 @@ function initGuestPage() {
     showGuestResult(
       {
         code: "snip",
-        short_url: "https://sniplink.app/snip",
+        short_url: `${siteOrigin()}/snip`,
         url: "https://bilibili.com/video/BV1GJ411x7h7?share_source=copy_web",
         expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString()
       },

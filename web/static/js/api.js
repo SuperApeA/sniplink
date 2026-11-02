@@ -122,7 +122,6 @@ function demoJson(data, status = 200) {
 }
 
 async function demoRequest(path, options = {}) {
-  // TODO(domain): 演示返回的 short_url 使用 sniplink.app,正式部署后换成真实域名。
   const method = (options.method || "GET").toUpperCase();
   let body = null;
   if (options.body) {
@@ -169,7 +168,7 @@ async function demoRequest(path, options = {}) {
     return demoJson(
       {
         code,
-        short_url: `https://sniplink.app/${code}`,
+        short_url: `${siteOrigin()}/${code}`,
         url: body.url,
         enabled: true,
         expires_at: expiresAt
@@ -209,7 +208,7 @@ async function demoRequest(path, options = {}) {
     return demoJson(
       {
         code,
-        short_url: `https://sniplink.app/${code}`,
+        short_url: `${siteOrigin()}/${code}`,
         url: body.url,
         enabled: true,
         expires_at: expiresAt

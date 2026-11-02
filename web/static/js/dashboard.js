@@ -326,7 +326,7 @@ function initCreateForm() {
     showCreateResult(
       {
         code: "snip",
-        short_url: "https://sniplink.app/snip",
+        short_url: `${siteOrigin()}/snip`,
         url: sampleUrl,
         expires_at: new Date(Date.now() + 30 * 86400000).toISOString()
       },

@@ -31,8 +31,6 @@
         <p class="side-eyebrow">URL 短链工具</p>
         <h1 class="side-title">把长链接，<br><em>剪短一点。</em></h1>
 
-        <!-- TODO(domain): 演示域名 sniplink.app 未来要换成正式部署的域名,
-             并与 scripts/migrate.sql 里的 snip 种子短链保持一致。 -->
         <div class="snap-demo">
           <div class="snap-line">
             <span class="snap-url">bilibili.com/video/BV1GJ411x7h7?share_source=copy_web</span>
@@ -40,7 +38,7 @@
           </div>
           <div class="snap-result">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-            <span class="snap-code">sniplink.app/<b>snip</b></span>
+            <span class="snap-code"><span id="snapHost"></span>/<b>snip</b></span>
           </div>
         </div>
 
