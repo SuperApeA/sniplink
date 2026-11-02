@@ -9,7 +9,10 @@
 [![Cache](https://img.shields.io/badge/Cache-Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io)
 [![Deploy](https://img.shields.io/badge/Deploy-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
 
-![首页示意图](https://foruda.gitee.com/images/1792857357279554857/bb4f3e52_7824773.png "image-20261024232731937.png")
+![首页](ui/index.png)
+
+![短链生成](ui/links.png)
+
 ## 特性
 
 - **短码生成**：Redis `INCR` 发号 + Base62 编码，DB 唯一索引兜底，天然无冲突。
@@ -19,6 +22,9 @@
 - **部署**：多阶段构建 Docker 镜像，极小体积，开箱即用。
 - **多租户与鉴权**：基于 JWT 实现无状态用户认证，结合 Bcrypt 密码加盐哈希，保障用户账户安全。
 - **数据隔离**：引入 UserID 外键索引，严格校验资源归属，彻底杜绝水平越权（IDOR）漏洞。
+- **短链启停**：随时禁用/启用短链，禁用后跳转立即失效、可随时恢复；缓存双向同步失效，杜绝"禁用了还能跳"的窗口期。
+- **游客临时短链**：免登录创建 24 小时有效的短链（`/guest.html`），按 IP 限流 + 每日配额（可配置），到期自动失效。
+- **内置前端界面**：冷调瑞士极简风，含登录/控制台/链接库/游客创建四个页面，支持搜索筛选、启停管理、快捷复制与键盘快捷键。
 - **标准化错误处理**：全局错误映射器（Error Mapper），将底层业务哨兵错误统一收敛为标准的 HTTP 状态码与结构化报错。
 
 ## 关键设计点
@@ -30,6 +36,8 @@
 | **跳转状态码** | 采用 **302** 临时重定向，便于精准统计点击量；若追求极致性能可换 301 |
 | **访问统计**   | 内存 Channel 批量聚合，定时刷入 MySQL，避免行锁冲突          |
 | **路由冲突**   | 短链走 Gin 的 `NoRoute` 兜底，API 走 `/api/v1` 显式注册，彻底避免通配符与静态路由冲突 |
+| **短链启停**   | `enabled` 字段 + 缓存双向失效：禁用即删热缓存（跳转立即 404），启用即删"不存在"空值标记（立即恢复），无窗口期 |
+| **游客防滥用** | 三层限流：组级全局令牌桶 → 按 IP 令牌桶（防突发）→ 每 IP 每日配额（Redis 原子计数，默认 5 条/天，可配置） |
 
 ## 架构
 
@@ -55,11 +63,11 @@ sniplink/
 │   ├── router/             # 路由注册与装配 (区分公开与受保护路由)
 │   ├── service/            # 核心业务逻辑与业务哨兵错误定义
 │   └── utils/              # 通用工具包 (JWT 签发、Bcrypt 密码哈希)
-├── scripts/                # 环境初始化脚本 (setup_go_env.sh)
+├── scripts/                # 环境初始化与数据库迁移脚本 (setup_go_env.sh, migrate.sql)
 ├── test/                   # 项目测试
 │   ├── benchmark/          # 压测脚本与报告
 │   └── cloudflare-tunnel/  # 公网映射测试
-├── web/                    # 前端静态资源 (index.html, favicon.ico)
+├── web/                    # 前端静态资源 (登录页/控制台/链接库/游客创建页)
 ├── docker-compose.yml      # 本地开发中间件编排 (MySQL/Redis)
 └── Makefile                # 自动化构建与运行脚本
 ```
@@ -78,11 +86,11 @@ bash scripts/setup_go_env.sh
 
 ```
 make docker-up  # 启动 MySQL 和 Redis 容器
-make migrate    # 建表
+make migrate    # 初始化/升级表结构（重放 scripts/migrate.sql，幂等安全）
 make run        # 启动 sniplink 服务 (依赖 go run)
 ```
 
-*注：默认开启 GORM `AutoMigrate` 自动建表。生产环境建议关闭，使用 `make migrate` 配合 SQL 脚本手动建表。*
+*注：项目未启用 GORM `AutoMigrate`（以 `scripts/migrate.sql` 作为表结构的唯一事实来源）。新库执行 `make migrate` 建表；后续新增字段的 ALTER 与演示数据都会追加在该文件内，`make migrate` 可安全重放（`IF NOT EXISTS` / `INSERT IGNORE` 保证幂等）。*
 
 ### 3. 公网访问 (基于 Cloudflare Tunnel，免费，仅用于开发阶段测试)
 
@@ -153,7 +161,18 @@ curl -X POST http://localhost:8080/api/v1/links \
 -d '{"url": "https://go.dev"}'
 ```
 
-**4.4. 游客创建临时短链（免登录，无需 Token）**
+**4.4. 启用/禁用短链（受保护路由）**
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/links/<短码>/enabled \
+-H "Authorization: Bearer <你的Token>" \
+-H "Content-Type: application/json" \
+-d '{"enabled": false}'
+```
+
+*禁用后跳转立即返回 404，可随时改回 `true` 恢复。*
+
+**4.5. 游客创建临时短链（免登录，无需 Token）**
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/links/guest \
@@ -163,10 +182,10 @@ curl -X POST http://localhost:8080/api/v1/links/guest \
 
 *说明：固定 24 小时有效期、随机短码、归属 `user_id=0`（不出现在任何用户的 `my_links` 中），到期自动失效。防滥用：按 IP 限流（每分钟 3 次）+ 每 IP 每日配额（默认 5 条，`configs/config.yaml` 的 `sniplink.guest_daily_limit` 可调）。页面入口：`/guest.html`。*
 
-**4.4. 测试跳转 (浏览器或 curl)：**
+**4.6. 测试跳转 (浏览器或 curl)：**
 访问 `http://localhost:8080/golang`，将返回 `302 Found` 并跳转至 `https://go.dev`。
 
-**4.5. 接口测试示例**
+**4.7. 接口测试示例**
 
 ![短链创建与冲突检测](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![短链跳转测试](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
@@ -178,6 +197,14 @@ curl -X POST http://localhost:8080/api/v1/links/guest \
 2. **环境变量覆盖**（生产部署）
 
 生产环境可通过注入环境变量动态替换配置（如 `MYSQL_DSN`, `REDIS_ADDR` 等），实现镜像复用与敏感信息隔离。
+
+常用可调参数（`configs/config.yaml` 的 `sniplink:` 段，均支持环境变量覆盖）：
+
+| 参数 | 说明 | 默认值 |
+| :--- | :--- | :--- |
+| `link_default_ttl` | 创建短链未指定有效期时的默认值 | `720h`（30 天） |
+| `rate_limit_rps` / `rate_limit_burst` | API 路由组全局限流 | 800 / 1600 |
+| `guest_daily_limit` | 游客每 IP 每日最多创建的短链条数（≤0 时回退内置默认 5） | 5 |
 
 ## 性能压测 (Benchmark)
 

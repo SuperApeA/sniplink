@@ -10,7 +10,9 @@ A high-concurrency URL shortener service written in Go.
 [![Cache](https://img.shields.io/badge/Cache-Redis-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io)
 [![Deploy](https://img.shields.io/badge/Deploy-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com)
 
-![Homepage screenshot](https://foruda.gitee.com/images/1792857357279554857/bb4f3e52_7824773.png "image-20261024232731937.png")
+![首页](ui/index.png)
+
+![短链生成](ui/links.png)
 
 ## Features
 
@@ -21,6 +23,9 @@ A high-concurrency URL shortener service written in Go.
 - **Deployment**: Multi-stage Docker build, minimal image size, out-of-the-box.
 - **Multi-tenancy & Authentication**: Stateless user authentication implemented with JWT, combined with Bcrypt password salting and hashing to ensure user account security.
 - **Data Isolation**: Introduced a UserID foreign key index and strictly validated resource ownership to completely eliminate horizontal privilege escalation (IDOR) vulnerabilities.
+- **Link Enable/Disable**: Disable or re-enable short links at any time — disabled links stop redirecting instantly and can be restored later; cache is invalidated in both directions, so there is no "still redirects after disable" window.
+- **Guest Temporary Links**: Create 24-hour short links without an account (`/guest.html`), protected by per-IP rate limiting plus a configurable daily quota, auto-expiring on time.
+- **Bundled Frontend**: A cool-toned Swiss-minimal UI with four pages (sign-in / console / link library / guest creation), featuring search & filters, enable/disable management, quick copy, and keyboard shortcuts.
 - **Standardized Error Handling**: A global Error Mapper that converges underlying business sentinel errors into standard HTTP status codes and structured error responses.
 
 ## Key Design Decisions
@@ -32,6 +37,8 @@ A high-concurrency URL shortener service written in Go.
 | **Redirect status code** | **302** temporary redirect for accurate click statistics; switch to 301 if you want maximum performance |
 | **Visit statistics** | In-memory channel-based batch aggregation, flushed to MySQL periodically, avoiding row-lock contention |
 | **Route conflicts** | Short links handled by Gin's `NoRoute` fallback; APIs explicitly registered under `/api/v1`, completely avoiding wildcard vs. static route conflicts |
+| **Link enable/disable** | `enabled` field + bidirectional cache invalidation: disabling deletes the hot cache (redirect 404s instantly), enabling deletes the null-value marker (instant recovery) — no stale window |
+| **Guest anti-abuse** | Three rate-limiting layers: group-level global token bucket → per-IP token bucket (burst control) → per-IP daily quota (atomic Redis counter, default 5/day, configurable) |
 
 ## Architecture
 
@@ -57,11 +64,11 @@ sniplink/
 │   ├── router/             # Route registration & wiring (public & protected routes)
 │   ├── service/            # Core business logic & sentinel errors
 │   └── utils/              # Utilities (JWT generation, Bcrypt hashing)
-├── scripts/                # Environment setup scripts (setup_go_env.sh)
+├── scripts/                # Environment setup & DB migration scripts (setup_go_env.sh, migrate.sql)
 ├── test/                   # Project tests
 │   ├── benchmark/          # Benchmark scripts & reports
 │   └── cloudflare-tunnel/  # Public network mapping tests
-├── web/                    # Frontend static assets (index.html, favicon.ico)
+├── web/                    # Frontend static assets (sign-in / console / link library / guest creation)
 ├── docker-compose.yml      # Local dev middleware orchestration (MySQL/Redis)
 └── Makefile                # Automated build & run scripts
 ```
@@ -80,11 +87,11 @@ bash scripts/setup_go_env.sh
 
 ```
 make docker-up  # start MySQL and Redis containers
-make migrate    # create tables
+make migrate    # initialize/upgrade the schema (replays scripts/migrate.sql, idempotent)
 make run        # start the sniplink service (requires go run)
 ```
 
-*Note: GORM `AutoMigrate` is enabled by default. In production, it is recommended to disable it and use `make migrate` with SQL scripts for manual table creation.*
+*Note: GORM `AutoMigrate` is NOT used — `scripts/migrate.sql` is the single source of truth for the schema. Run `make migrate` on a fresh database to create tables; future `ALTER`s and seed data will also be appended to that file, and `make migrate` is safe to replay (`IF NOT EXISTS` / `INSERT IGNORE` guarantee idempotency).*
 
 ### 3. Public Access (via Cloudflare Tunnel — free, for development-stage testing)
 
@@ -158,10 +165,27 @@ curl -X POST http://localhost:8080/api/v1/links \
   -d '{"url": "https://go.dev"}'
 ```
 
-**4.4. Test Redirect (Browser or curl):**
+**4.4. Enable/Disable a Short Link (Protected Route)**
+```bash
+curl -X PATCH http://localhost:8080/api/v1/links/<code>/enabled \
+  -H "Authorization: Bearer <Your-Token>" \
+  -H "Content-Type: application/json" \
+  -d '{"enabled": false}'
+```
+*Disabled links return 404 on redirect immediately; set it back to `true` to restore at any time.*
+
+**4.5. Create a Guest Temporary Link (No Login, No Token)**
+```bash
+curl -X POST http://localhost:8080/api/v1/links/guest \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://go.dev"}'
+```
+*Details: fixed 24-hour validity, random code, owned by `user_id=0` (never appears in any user's `my_links`), auto-expiring. Anti-abuse: per-IP rate limiting (3/min) + per-IP daily quota (default 5, tunable via `sniplink.guest_daily_limit` in `configs/config.yaml`). Page entry: `/guest.html`.*
+
+**4.6. Test Redirect (Browser or curl):**
 Visit http://localhost:8080/golang, it will return 302 Found and redirect to https://go.dev.
 
-**4.5. API Test Screenshots**
+**4.7. API Test Screenshots**
 
 ![Short link creation & conflict detection](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![Short link redirect test](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")
@@ -174,6 +198,14 @@ This project uses **Viper** for configuration management:
 2. **Environment variable overrides** (production deployment)
 
 In production, configuration can be dynamically overridden by injecting environment variables (e.g., `MYSQL_DSN`, `REDIS_ADDR`), enabling image reuse and isolating sensitive information.
+
+Common tunables (under the `sniplink:` section of `configs/config.yaml`, all overridable via environment variables):
+
+| Parameter | Description | Default |
+| :--- | :--- | :--- |
+| `link_default_ttl` | Default validity when creating a link without specifying one | `720h` (30 days) |
+| `rate_limit_rps` / `rate_limit_burst` | Global rate limit for the API route group | 800 / 1600 |
+| `guest_daily_limit` | Max guest-created links per IP per day (falls back to built-in 5 when ≤0) | 5 |
 
 
 ## Performance Benchmark
