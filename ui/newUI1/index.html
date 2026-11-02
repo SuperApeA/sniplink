@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="sniplink 是一个安静、快速的短链工具。把长 URL 收进一枚短码，分享、点击与管理一次完成。">
+  <meta name="theme-color" content="#f1f2ed">
+  <title>sniplink — 把长链接，剪短一点</title>
+  <link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+  <link rel="stylesheet" href="static/css/app.css">
+</head>
+<body class="auth-page" data-page="auth">
+  <a class="skip-link" href="#authForm">跳到登录表单</a>
+
+  <main class="auth-shell">
+    <section class="brand-panel" aria-labelledby="heroTitle">
+      <header class="brand-header">
+        <a class="brand" href="index.html" aria-label="sniplink 首页">
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+            <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+            <circle class="brand-dot" cx="19.2" cy="4.8" r="1.5" fill="var(--jade)"/>
+          </svg>
+          <span class="brand-name">sniplink</span>
+        </a>
+        <div class="brand-header-meta">
+          <span class="status"><span class="status-dot"></span>服务运行中</span>
+          <a class="quiet-link" href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </header>
+
+      <div class="hero">
+        <h1 id="heroTitle">把长链接，<br><span class="hero-line">剪短一点。</span></h1>
+        <p class="hero-copy">sniplink 把长 URL 收进一枚短码。分享更轻，点击可查，有效期由你决定。</p>
+
+        <div class="cut-demo" aria-label="长链接被剪成短链接的示意">
+          <div class="demo-block demo-long">
+            <span class="demo-label">长链接</span>
+            <code>https://github.com/SuperApeA/sniplink/tree/main/internal/handler</code>
+          </div>
+          <div class="demo-cut" aria-hidden="true">
+            <span class="demo-cut-line"></span>
+            <span class="demo-cut-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/>
+                <path d="m8.1 7.3 11.9 9.4M8.1 16.7 20 7.3"/>
+              </svg>
+            </span>
+            <span class="demo-cut-line"></span>
+          </div>
+          <div class="demo-block demo-short">
+            <span class="demo-label">短链</span>
+            <div class="demo-short-row">
+              <span class="demo-code"><span class="demo-host">sniplink.app/</span><strong>7Kq2</strong></span>
+              <button class="demo-copy" type="button" data-copy="https://sniplink.app/7Kq2">复制</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-proof" aria-label="服务指标">
+          <div class="proof-item">
+            <span class="proof-value">9,811</span>
+            <span class="proof-label">峰值 req/s</span>
+          </div>
+          <div class="proof-item">
+            <span class="proof-value">302</span>
+            <span class="proof-label">跳转统计</span>
+          </div>
+          <div class="proof-item">
+            <span class="proof-value">Redis + MySQL</span>
+            <span class="proof-label">缓存与持久化</span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="brand-footer">
+        <span>© 2026 sniplink</span>
+        <span class="footer-dot">·</span>
+        <span>由 <a href="https://gitee.com/SupermusicA" target="_blank" rel="noopener noreferrer">Aaj</a> 构建</span>
+        <span class="footer-links">
+          <a href="https://gitee.com/SupermusicA/sniplink" target="_blank" rel="noopener noreferrer">Gitee</a>
+          <a href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://go.dev" target="_blank" rel="noopener noreferrer">Go</a>
+        </span>
+      </footer>
+    </section>
+
+    <aside class="auth-panel" aria-labelledby="authHeading">
+      <div class="auth-panel-top">
+        <a class="brand brand--mobile" href="index.html" aria-label="sniplink 首页">
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+            <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+            <circle class="brand-dot" cx="19.2" cy="4.8" r="1.5" fill="var(--jade)"/>
+          </svg>
+          <span class="brand-name">sniplink</span>
+        </a>
+        <span class="auth-panel-note"><span class="status-dot"></span>安全登录</span>
+      </div>
+
+      <div class="auth-inner">
+        <div class="auth-head">
+          <h2 id="authHeading">欢迎回来。</h2>
+          <p id="authCopy">登录后继续管理你的短链。</p>
+        </div>
+
+        <div class="auth-tabs" role="group" aria-label="登录或注册">
+          <button class="auth-tab is-active" type="button" id="tabLogin" data-auth-mode="login" aria-pressed="true">登录</button>
+          <button class="auth-tab" type="button" id="tabRegister" data-auth-mode="register" aria-pressed="false">注册</button>
+        </div>
+
+        <form class="auth-form" id="authForm" novalidate>
+          <div class="field field--dark">
+            <label for="username">用户名</label>
+            <input class="input input--dark" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="3–20 位字符" maxlength="20" aria-describedby="usernameHint" required>
+            <p class="field-hint" id="usernameHint" data-for="username"></p>
+          </div>
+
+          <div class="field field--dark">
+            <label for="password">密码</label>
+            <div class="input-wrap">
+              <input class="input input--dark" id="password" name="password" type="password" autocomplete="current-password" placeholder="至少 6 位字符" aria-describedby="passwordHint" required>
+              <button class="input-action" type="button" id="passwordToggle" aria-label="显示密码" aria-pressed="false">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <p class="field-hint" id="passwordHint" data-for="password"></p>
+          </div>
+
+          <button class="btn btn--light btn--block" id="authBtn" type="submit">登录</button>
+        </form>
+
+        <p class="auth-switch"><span id="authSwitchText">还没有账号？</span><button class="text-link" type="button" id="authSwitchBtn" data-auth-mode="register">创建一个</button></p>
+
+        <p class="auth-trust">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
+          </svg>
+          <span>密码经 Bcrypt 哈希保存，不会以明文传输或存储。</span>
+        </p>
+      </div>
+
+      <footer class="auth-footer">
+        <span>sniplink</span>
+        <span>·</span>
+        <span>让分享短一点</span>
+      </footer>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="static/js/api.js"></script>
+  <script src="static/js/ui.js"></script>
+  <script src="static/js/auth.js"></script>
+</body>
+</html>

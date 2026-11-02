@@ -1,101 +1,188 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>sniplink - 控制台</title>
-    <link rel="stylesheet" href="/static/css/base.css">
-    <link rel="stylesheet" href="/static/css/components.css">
-    <link rel="stylesheet" href="/static/css/dashboard.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="sniplink 控制台 — 创建、管理与查看你的短链。">
+  <meta name="theme-color" content="#f3f4f6">
+  <title>控制台 · sniplink</title>
+  <link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+  <link rel="stylesheet" href="static/css/app.css">
 </head>
-<body>
+<body data-page="dashboard">
+  <a class="skip-link" href="#longUrl">跳到创建表单</a>
 
-    <!-- Toast 提示容器 -->
-    <div id="toast">提示信息</div>
-
-    <!-- 顶部用户状态栏 -->
-    <div class="user-bar" id="userBar">
-        <div class="user-info">
-            <span>👤 欢迎回来，<span id="displayUsername"></span></span>
-            <button class="btn-text" onclick="logout()">退出登录</button>
+  <header class="app-header">
+    <div class="container">
+      <div class="app-header-inner">
+        <a class="brand" href="dashboard.html" aria-label="sniplink 首页">
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+            <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+            <circle cx="19.2" cy="4.8" r="1.5" fill="var(--accent)" stroke="none"/>
+          </svg>
+          <span class="brand-name">sniplink</span>
+        </a>
+        <nav class="app-nav" aria-label="主导航">
+          <a class="app-nav-link is-active" href="dashboard.html" aria-current="page">控制台</a>
+          <a class="app-nav-link" href="links.html">链接库</a>
+        </nav>
+        <div class="app-header-right">
+          <div class="user-menu">
+            <button class="user-trigger" id="userTrigger" type="button" aria-haspopup="true" aria-expanded="false">
+              <span class="avatar" id="avatar">S</span>
+              <span class="user-name" id="displayUsername"></span>
+              <svg class="user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="user-dropdown" id="userDropdown" hidden>
+              <p class="user-dropdown-label">已登录为 <strong id="dropdownUsername"></strong></p>
+              <button class="user-dropdown-item" id="logoutBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H5.5A1.5 1.5 0 0 0 4 6.5v11A1.5 1.5 0 0 0 5.5 19H10"/><path d="m14 8 4 4-4 4"/><path d="M9 12h9"/></svg>
+                <span>退出登录</span>
+              </button>
+            </div>
+          </div>
         </div>
+      </div>
     </div>
+  </header>
 
-    <h1>sniplink ✂️</h1>
-    <p class="subtitle">极简、高效的短链生成与管理服务</p>
-
-    <!-- 创建短链模块 -->
-    <div class="card" id="createCard">
-        <h2>🔗 生成短链</h2>
-        <div class="form-group">
-            <label>目标长链接 (URL)</label>
-            <input type="text" id="longUrl" placeholder="https://golang.google.cn" onkeydown="if(event.key === 'Enter') createLink()">
-            <div class="input-hint" id="longUrlHint"></div>
-        </div>
-        <div class="form-group">
-            <label>自定义短码 (可选，不填则自动生成)</label>
-            <input type="text" id="customCode" placeholder="如: golang，限1-16位字母数字" onkeydown="if(event.key === 'Enter') createLink()">
-            <div class="input-hint" id="customCodeHint"></div>
-        </div>
-        <div class="form-group">
-            <label>有效期（默认 30 天，可在下方修改）</label>
-            <select id="expireDays">
-                <option value="0" selected>30 天（默认）</option>
-                <option value="-1">永久（不失效）</option>
-                <option value="1">1 天</option>
-                <option value="7">7 天</option>
-                <option value="90">90 天</option>
-            </select>
-        </div>
-        <button onclick="createLink()">立即生成</button>
-
-        <!-- 生成结果容器 -->
-        <div id="createResult" class="result" style="display: none;"></div>
-    </div>
-
-    <!-- 查询详情模块 -->
-    <div class="card" id="queryCard">
-        <h2>📊 查看统计</h2>
-        <div class="form-group">
-            <label>输入短码 (Code)</label>
-            <input type="text" id="queryCode" placeholder="输入生成过的短码" onkeydown="if(event.key === 'Enter') queryLink()">
-        </div>
-        <button onclick="queryLink()">查询详情</button>
-
-        <!-- 查询结果容器 -->
-        <div id="queryResult" class="result" style="display: none; background: #EFF6FF; border-color: #3B82F6; color: #1E3A8A;"></div>
-    </div>
-
-    <!-- 我的短链列表 -->
-    <div class="card" id="listCard">
-        <div class="card-head">
-            <h2>📋 我的短链</h2>
-            <a href="/links.html" class="btn-link">查看全部 →</a>
-        </div>
-        <div id="myLinks" class="links-table-wrap"></div>
-    </div>
-
-    <!-- 页尾模块 -->
-    <footer>
+  <main class="page">
+    <div class="container">
+      <div class="page-head reveal reveal-1">
         <div>
-            © 2026 sniplink. Built with ❤️ by
-            <a href="https://gitee.com/SupermusicA" target="_blank">Aaj</a>
+          <p class="page-kicker"><b>SNIPLINK</b> · CONSOLE · <span id="today"></span></p>
+          <h1 class="page-title" id="greeting">你好。</h1>
+          <p class="page-sub">粘贴一条长链接，按 <span class="kbd">Ctrl</span> <span class="kbd">K</span> 随时回到这里。</p>
         </div>
+      </div>
 
-        <div class="social-links">
-            <a href="https://gitee.com/SupermusicA/sniplink" target="_blank">🇨🇳 Gitee 源码</a>
-            <span class="divider">|</span>
-            <a href="https://github.com/SuperApeA/sniplink" target="_blank">🌍 GitHub 源码</a>
-            <span class="divider">|</span>
-            <a href="https://go.dev" target="_blank">Powered by Go &amp; Gin</a>
+      <div class="dash-grid">
+        <!-- 创建面板 -->
+        <section class="panel create-panel reveal reveal-2" id="create" aria-labelledby="createTitle">
+          <div class="panel-head">
+            <div>
+              <p class="panel-kicker"><b>01</b> / CREATE</p>
+              <h2 class="panel-title" id="createTitle">新建短链</h2>
+              <p class="panel-note">支持自定义短码与有效期，生成后即可复制分享。</p>
+            </div>
+          </div>
+
+          <form class="create-form" id="createForm" novalidate>
+            <div class="create-col">
+              <div class="url-row" id="urlRow">
+                <span class="url-icon">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/><path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/></svg>
+                </span>
+                <input class="url-input" id="longUrl" name="longUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="粘贴长链接，如 https://example.com/…" aria-describedby="longUrlHint" required>
+                <button class="paste-btn" id="pasteBtn" type="button">粘贴</button>
+              </div>
+              <p class="field-hint" id="longUrlHint" data-for="longUrl"></p>
+
+              <div class="snap-preview" id="snapPreview" hidden aria-hidden="true">
+                <span class="snap-preview-url" id="snapPreviewUrl"></span>
+                <span class="snap-preview-arrow">→</span>
+                <span class="snap-preview-code" id="snapPreviewCode"></span>
+              </div>
+            </div>
+
+            <div class="create-row">
+              <div class="create-col">
+                <div class="code-field" id="codeField">
+                  <span class="code-prefix" id="sitePrefix"></span>
+                  <input class="code-input" id="customCode" name="customCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="自定义短码（可选）" maxlength="16" aria-describedby="customCodeHint">
+                </div>
+                <p class="field-hint" id="customCodeHint" data-for="customCode"></p>
+              </div>
+
+              <div class="create-col">
+                <div class="select-wrap">
+                  <select class="input" id="expireDays" name="expireDays" aria-label="有效期">
+                    <option value="0">默认 30 天</option>
+                    <option value="7">7 天</option>
+                    <option value="30">30 天</option>
+                    <option value="90">90 天</option>
+                    <option value="365">1 年</option>
+                    <option value="-1">永久有效</option>
+                  </select>
+                  <svg class="select-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <button class="btn btn--primary" id="createBtn" type="submit">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              <span>生成短链</span>
+            </button>
+          </form>
+
+          <div class="result-ticket" id="createResult" hidden></div>
+        </section>
+
+        <!-- 概览侧栏 -->
+        <aside class="panel overview reveal reveal-3" aria-label="数据概览">
+          <div class="panel-head">
+            <div>
+              <p class="panel-kicker"><b>02</b> / OVERVIEW</p>
+              <h2 class="panel-title">数据概览</h2>
+            </div>
+          </div>
+          <div class="overview-body">
+            <div class="overview-big">
+              <span class="overview-label">累计点击</span>
+              <span class="overview-number" id="overviewClicks">0</span>
+            </div>
+            <div class="overview-mini">
+              <span>短链总数<strong id="ovTotal">0</strong></span>
+              <span>有效短链<strong id="ovActive">0</strong></span>
+              <span>平均点击<strong id="ovAvg">0</strong></span>
+            </div>
+            <div class="overview-top">
+              <div class="overview-subhead"><span>最受欢迎</span><span>TOP 3</span></div>
+              <div id="topLinks"></div>
+            </div>
+          </div>
+          <a class="overview-link" href="links.html">
+            <span>打开链接库</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </a>
+        </aside>
+      </div>
+
+      <!-- 最近创建 -->
+      <section class="panel recent reveal reveal-4" aria-labelledby="recentTitle">
+        <div class="panel-head">
+          <div>
+            <p class="panel-kicker"><b>03</b> / RECENT</p>
+            <h2 class="panel-title" id="recentTitle">最近的短链</h2>
+            <p class="panel-note">最新创建的几条，点击短码可打开，旁边的按钮可复制。</p>
+          </div>
+          <a class="text-link--arrow" href="links.html">查看全部
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </a>
         </div>
-    </footer>
+        <div class="recent-list" id="recentList"></div>
+      </section>
+    </div>
+  </main>
 
-    <!-- 脚本按依赖顺序加载：api -> ui -> auth -> links -> 入口 -->
-    <script src="/static/js/api.js"></script>
-    <script src="/static/js/ui.js"></script>
-    <script src="/static/js/auth.js"></script>
-    <script src="/static/js/links.js"></script>
-    <script src="/static/js/dashboard.js"></script>
+  <footer class="app-footer">
+    <div class="container">
+      <div class="app-footer-inner">
+        <span>© 2026 sniplink · 让分享短一点</span>
+        <nav aria-label="页脚链接">
+          <a href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://gitee.com/SupermusicA/sniplink" target="_blank" rel="noopener noreferrer">Gitee</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="static/js/api.js"></script>
+  <script src="static/js/ui.js"></script>
+  <script src="static/js/links-store.js"></script>
+  <script src="static/js/dashboard.js"></script>
 </body>
 </html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="sniplink 链接库：查看所有短链、点击与有效期。">
+  <meta name="theme-color" content="#f1f2ed">
+  <title>链接库 — sniplink</title>
+  <link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+  <link rel="stylesheet" href="static/css/app.css">
+</head>
+<body data-page="links">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="app-header">
+    <div class="container app-header-inner">
+      <a class="brand" href="dashboard.html" aria-label="sniplink 控制台">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+          <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+          <circle class="brand-dot" cx="19.2" cy="4.8" r="1.5" fill="var(--jade)"/>
+        </svg>
+        <span class="brand-name">sniplink</span>
+      </a>
+
+      <nav class="app-nav" aria-label="主导航">
+        <a class="app-nav-link" href="dashboard.html">控制台</a>
+        <a class="app-nav-link is-active" href="links.html" aria-current="page">链接库</a>
+      </nav>
+
+      <div class="app-header-right">
+        <div class="user-menu">
+          <button class="user-trigger" type="button" id="userTrigger" aria-haspopup="menu" aria-expanded="false" aria-controls="userDropdown">
+            <span class="avatar" id="avatar" aria-hidden="true">A</span>
+            <span class="user-name" id="displayUsername">Aaj</span>
+            <svg class="icon user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="user-dropdown" id="userDropdown" role="menu" hidden>
+            <p class="user-dropdown-label">已登录为 <strong id="dropdownUsername">Aaj</strong></p>
+            <button class="user-dropdown-item" type="button" id="logoutBtn" role="menuitem">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 5H5.5A1.5 1.5 0 0 0 4 6.5v11A1.5 1.5 0 0 0 5.5 19H10"/><path d="m14 8 4 4-4 4"/><path d="M9 12h9"/>
+              </svg>
+              退出登录
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="main">
+    <div class="container">
+      <header class="page-head page-head--links">
+        <div>
+          <h1>链接库</h1>
+          <p id="librarySubtitle">所有短链、点击与有效期，都在这一页。</p>
+        </div>
+        <a class="btn btn--primary" href="dashboard.html#create">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          创建短链
+        </a>
+      </header>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>
+          </svg>
+          <input class="search-input" id="linkSearch" type="search" autocomplete="off" placeholder="搜索短码或目标链接" aria-label="搜索短码或目标链接">
+          <button class="search-clear" type="button" id="clearSearch" aria-label="清除搜索" hidden>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="filter-group" role="group" aria-label="按状态筛选">
+          <button class="filter-btn is-active" type="button" data-filter="all" aria-pressed="true">全部 <span id="countAll">0</span></button>
+          <button class="filter-btn" type="button" data-filter="active" aria-pressed="false">有效 <span id="countActive">0</span></button>
+          <button class="filter-btn" type="button" data-filter="expired" aria-pressed="false">已过期 <span id="countExpired">0</span></button>
+        </div>
+
+        <label class="sort-wrap">
+          <span class="visually-hidden">排序方式</span>
+          <select class="sort-select" id="linkSort">
+            <option value="newest">最新创建</option>
+            <option value="clicks">点击最多</option>
+          </select>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </label>
+      </div>
+
+      <div class="ledger">
+        <div class="ledger-head" aria-hidden="true">
+          <span>短链</span>
+          <span>目标链接</span>
+          <span>点击</span>
+          <span>状态</span>
+          <span>操作</span>
+        </div>
+        <div class="link-list" id="allLinks" aria-live="polite"></div>
+      </div>
+      <div class="list-foot" id="listFoot"></div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container app-footer-inner">
+      <span>© 2026 sniplink</span>
+      <span class="app-footer-note">让分享短一点。</span>
+      <nav aria-label="项目链接">
+        <a href="https://gitee.com/SupermusicA/sniplink" target="_blank" rel="noopener noreferrer">Gitee</a>
+        <a href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://go.dev" target="_blank" rel="noopener noreferrer">Go</a>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog class="confirm-dialog" id="deleteDialog" aria-labelledby="deleteTitle">
+    <form method="dialog" class="dialog-body">
+      <p class="dialog-kicker">删除短链</p>
+      <h2 id="deleteTitle">确定删除这条短链？</h2>
+      <p class="dialog-copy">短码 <code id="deleteCode">7Kq2</code> 将立即失效，点击数据也会一并删除。此操作无法撤销。</p>
+      <div class="dialog-actions">
+        <button class="btn btn--ghost" type="submit" value="cancel" id="cancelDelete">取消</button>
+        <button class="btn btn--danger" type="submit" value="confirm" id="confirmDelete">删除短链</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="static/js/api.js"></script>
+  <script src="static/js/ui.js"></script>
+  <script src="static/js/auth.js"></script>
+  <script src="static/js/links.js"></script>
+  <script src="static/js/mylinks.js"></script>
+</body>
+</html>

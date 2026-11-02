@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sniplink - 极简短链服务</title>
+    <!-- 基础布局样式 -->
+    <link rel="stylesheet" href="/static/css/base.css">
+    <!-- 卡片 / 表单 / 按钮等组件样式 -->
+    <link rel="stylesheet" href="/static/css/components.css">
+</head>
+<body>
+
+    <!-- Toast 提示容器 -->
+    <div id="toast">提示信息</div>
+
+    <h1>sniplink ✂️</h1>
+    <p class="subtitle">极简、高效的短链生成与管理服务</p>
+
+    <!-- 登录/注册模块 -->
+    <div class="card active" id="authCard">
+        <div class="tabs">
+            <div class="tab active" id="tab-login" onclick="switchTab('login')">登录</div>
+            <div class="tab" id="tab-register" onclick="switchTab('register')">注册</div>
+        </div>
+        <div class="form-group">
+            <label>用户名</label>
+            <!-- 回车直接触发登录/注册 -->
+            <input type="text" id="username" placeholder="请输入用户名 (3-20位)" onkeydown="if(event.key === 'Enter') handleAuth()">
+            <div class="input-hint" id="usernameHint"></div>
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input type="password" id="password" placeholder="请输入密码 (至少6位)" onkeydown="if(event.key === 'Enter') handleAuth()">
+            <div class="input-hint" id="passwordHint"></div>
+        </div>
+        <button id="authBtn" class="btn-login" onclick="handleAuth()">立即登录</button>
+    </div>
+
+    <!-- 页尾模块 -->
+    <footer>
+        <div>
+            © 2026 sniplink. Built with ❤️ by
+            <a href="https://gitee.com/SupermusicA" target="_blank">Aaj</a>
+        </div>
+
+        <div class="social-links">
+            <a href="https://gitee.com/SupermusicA/sniplink" target="_blank">🇨🇳 Gitee 源码</a>
+            <span class="divider">|</span>
+            <a href="https://github.com/SuperApeA/sniplink" target="_blank">🌍 GitHub 源码</a>
+            <span class="divider">|</span>
+            <a href="https://go.dev" target="_blank">Powered by Go &amp; Gin</a>
+        </div>
+    </footer>
+
+    <!-- 脚本按依赖顺序加载：api -> ui -> auth -> 入口 -->
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/ui.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/index.js"></script>
+</body>
+</html>

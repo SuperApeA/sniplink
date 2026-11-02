@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1020" font-family="Georgia, 'Songti SC', 'Microsoft YaHei', serif">
+  <defs>
+    <style>
+      .ink{fill:#17130f}.muted{fill:#6e665c}.mut2{fill:#9a9087}.acc{fill:#bc4b2f}.paper{fill:#fbf9f4}
+      .surf{fill:#fcfaf6}.line{stroke:#e7e1d6;stroke-width:1}.lineS{stroke:#d6cebf;stroke-width:1}
+      .dark{fill:#1b1714}.ond{fill:#f7f2ea}.ondm{fill:#a89e92}
+      .mono{font-family:'IBM Plex Mono',Consolas,monospace}.sans{font-family:'Hanken Grotesk','PingFang SC','Microsoft YaHei',sans-serif}
+      .serif{font-family:Georgia,'Songti SC',serif}
+    </style>
+  </defs>
+
+  <!-- backdrop -->
+  <rect width="1280" height="1020" class="paper"/>
+
+  <!-- top bar -->
+  <rect x="0" y="0" width="1280" height="66" class="surf"/>
+  <line x1="0" y1="66" x2="1280" y2="66" class="line"/>
+  <g transform="translate(40,21)">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#17130f" stroke-width="1.7" stroke-linecap="round">
+      <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+      <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+      <circle cx="19.2" cy="4.8" r="1.5" fill="#bc4b2f" stroke="none"/>
+    </svg>
+    <text x="32" y="18" class="serif ink" font-size="22" font-weight="600" letter-spacing="-0.5">sniplink</text>
+  </g>
+  <g class="sans" font-size="13" fill="#6e665c">
+    <text x="330" y="40" font-weight="600" fill="#17130f">控制台</text>
+    <text x="410" y="40">我的短链</text>
+  </g>
+  <g transform="translate(1170,18)">
+    <circle cx="14" cy="14" r="14" class="acc"/>
+    <text x="14" y="19" text-anchor="middle" class="sans" font-size="12" fill="#fff" font-weight="600">A</text>
+  </g>
+
+  <!-- greeting -->
+  <text x="60" y="140" class="serif ink" font-size="40" font-weight="500" letter-spacing="-1">下午好，<tspan fill="#bc4b2f">Aaj</tspan></text>
+
+  <!-- summary -->
+  <g transform="translate(60,178)">
+    <text y="0" class="serif ink" font-size="30" font-weight="500">6</text>
+    <text y="22" class="sans muted" font-size="11">短链总数</text>
+  </g>
+  <line x1="220" y1="160" x2="220" y2="205" class="line"/>
+  <g transform="translate(250,178)">
+    <text y="0" class="serif ink" font-size="30" font-weight="500">1,052</text>
+    <text y="22" class="sans muted" font-size="11">累计点击</text>
+  </g>
+  <line x1="410" y1="160" x2="410" y2="205" class="line"/>
+  <g transform="translate(440,178)">
+    <text y="0" class="serif ink" font-size="30" font-weight="500">5</text>
+    <text y="22" class="sans muted" font-size="11">有效短链</text>
+  </g>
+  <line x1="60" y1="225" x2="1220" y2="225" class="line"/>
+  <line x1="60" y1="248" x2="1220" y2="248" class="line"/>
+
+  <!-- left create card -->
+  <rect x="60" y="280" width="760" height="300" rx="12" class="surf" stroke="#e7e1d6"/>
+  <g transform="translate(88,312)">
+    <circle cx="5" cy="9" r="3" class="acc"/>
+    <text x="18" y="14" class="sans ink" font-size="19" font-weight="600">创建短链</text>
+    <text x="0" y="36" class="sans muted" font-size="12">粘贴一条长链接，立刻得到可分享的短码。</text>
+  </g>
+  <!-- url input -->
+  <rect x="88" y="392" width="704" height="56" rx="7" fill="#fff" stroke="#d6cebf"/>
+  <text x="108" y="426" class="mono muted" font-size="14">https://example.com/一个很长的链接…</text>
+  <rect x="724" y="404" width="56" height="32" rx="6" class="paper" stroke="#d6cebf"/>
+  <text x="752" y="425" text-anchor="middle" class="sans muted" font-size="11">粘贴</text>
+  <!-- options -->
+  <rect x="88" y="462" width="430" height="48" rx="7" fill="#fff" stroke="#d6cebf"/>
+  <text x="104" y="491" class="mono muted" font-size="13">sniplink.app/</text>
+  <rect x="534" y="462" width="258" height="48" rx="7" fill="#fff" stroke="#d6cebf"/>
+  <text x="550" y="491" class="sans muted" font-size="13">默认 30 天 ▾</text>
+  <!-- create button -->
+  <rect x="88" y="524" width="704" height="44" rx="7" class="acc"/>
+  <text x="440" y="551" text-anchor="middle" class="sans" font-size="14" font-weight="600" fill="#fff">生成短链</text>
+
+  <!-- right overview card (dark) -->
+  <rect x="840" y="280" width="380" height="300" rx="12" class="dark"/>
+  <g transform="translate(868,312)">
+    <circle cx="5" cy="6" r="3" class="acc"/>
+    <text x="18" y="11" class="sans ondm" font-size="12" font-weight="500">数据概览</text>
+  </g>
+  <text x="868" y="356" class="sans ondm" font-size="11">累计点击</text>
+  <text x="868" y="410" class="serif ond" font-size="62" font-weight="500" letter-spacing="-2">1,052</text>
+  <line x1="868" y1="434" x2="1192" y2="434" stroke="#3a322a" stroke-width="1"/>
+  <text x="868" y="466" class="sans ondm" font-size="11">有效短链</text>
+  <text x="868" y="488" class="serif ond" font-size="18" font-weight="500">5</text>
+  <text x="1030" y="466" class="sans ondm" font-size="11">平均点击</text>
+  <text x="1030" y="488" class="serif ond" font-size="18" font-weight="500">175</text>
+  <!-- top links bars -->
+  <text x="868" y="524" class="sans ondm" font-size="11">最受欢迎 · TOP 3</text>
+  <g transform="translate(868,540)">
+    <text x="0" y="6" class="mono ond" font-size="10">go</text>
+    <rect x="46" y="-2" width="240" height="4" rx="2" fill="#3a322a"/>
+    <rect x="46" y="-2" width="200" height="4" rx="2" class="acc"/>
+    <text x="296" y="6" class="mono ondm" font-size="10">428</text>
+  </g>
+  <g transform="translate(868,562)">
+    <text x="0" y="6" class="mono ond" font-size="10">design</text>
+    <rect x="46" y="-2" width="240" height="4" rx="2" fill="#3a322a"/>
+    <rect x="46" y="-2" width="150" height="4" rx="2" class="acc"/>
+    <text x="296" y="6" class="mono ondm" font-size="10">312</text>
+  </g>
+  <g transform="translate(868,584)">
+    <text x="0" y="6" class="mono ond" font-size="10">blog</text>
+    <rect x="46" y="-2" width="240" height="4" rx="2" fill="#3a322a"/>
+    <rect x="46" y="-2" width="98" height="4" rx="2" class="acc"/>
+    <text x="296" y="6" class="mono ondm" font-size="10">207</text>
+  </g>
+
+  <!-- recent section -->
+  <text x="60" y="640" class="serif ink" font-size="22" font-weight="500">最近的短链</text>
+  <line x1="60" y1="664" x2="1220" y2="664" class="lineS"/>
+
+  <!-- ledger header -->
+  <g class="sans mut2" font-size="10" letter-spacing="1">
+    <text x="72" y="686">短链</text>
+    <text x="360" y="686">目标链接</text>
+    <text x="760" y="686">点击</text>
+    <text x="900" y="686">状态</text>
+  </g>
+  <line x1="60" y1="698" x2="1220" y2="698" class="lineS"/>
+
+  <!-- row 1 -->
+  <g transform="translate(72,724)">
+    <text x="0" y="6" class="mono ink" font-size="12">sniplink.app/<tspan fill="#bc4b2f" font-weight="600">go</tspan></text>
+    <text x="288" y="6" class="sans muted" font-size="11">go.dev/doc/effective_go</text>
+    <text x="688" y="6" class="serif ink" font-size="14" font-weight="600">428</text>
+    <circle cx="828" cy="1" r="3" class="acc"/>
+    <text x="840" y="6" class="sans acc" font-size="11">有效</text>
+  </g>
+  <line x1="60" y1="748" x2="1220" y2="748" class="line"/>
+  <!-- row 2 -->
+  <g transform="translate(72,766)">
+    <text x="0" y="6" class="mono ink" font-size="12">sniplink.app/<tspan fill="#bc4b2f" font-weight="600">design</tspan></text>
+    <text x="288" y="6" class="sans muted" font-size="11">figma.com/community/file/12…</text>
+    <text x="688" y="6" class="serif ink" font-size="14" font-weight="600">312</text>
+    <circle cx="828" cy="1" r="3" class="acc"/>
+    <text x="840" y="6" class="sans acc" font-size="11">有效</text>
+  </g>
+  <line x1="60" y1="790" x2="1220" y2="790" class="line"/>
+  <!-- row 3 -->
+  <g transform="translate(72,808)">
+    <text x="0" y="6" class="mono ink" font-size="12">sniplink.app/<tspan fill="#bc4b2f" font-weight="600">old</tspan></text>
+    <text x="288" y="6" class="sans muted" font-size="11">example.com/archive/2025</text>
+    <text x="688" y="6" class="serif ink" font-size="14" font-weight="600">18</text>
+    <circle cx="828" cy="1" r="3" fill="#9a9087"/>
+    <text x="840" y="6" class="sans mut2" font-size="11">已过期</text>
+  </g>
+
+  <text x="60" y="872" class="sans mut2" font-size="11">© 2026 sniplink · 让分享短一点</text>
+</svg>

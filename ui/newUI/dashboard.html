@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sniplink - 控制台</title>
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/components.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+
+    <!-- Toast 提示容器 -->
+    <div id="toast">提示信息</div>
+
+    <!-- 顶部用户状态栏 -->
+    <div class="user-bar" id="userBar">
+        <div class="user-info">
+            <span>👤 欢迎回来，<span id="displayUsername"></span></span>
+            <button class="btn-text" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <h1>sniplink ✂️</h1>
+    <p class="subtitle">极简、高效的短链生成与管理服务</p>
+
+    <!-- 创建短链模块 -->
+    <div class="card" id="createCard">
+        <h2>🔗 生成短链</h2>
+        <div class="form-group">
+            <label>目标长链接 (URL)</label>
+            <input type="text" id="longUrl" placeholder="https://golang.google.cn" onkeydown="if(event.key === 'Enter') createLink()">
+            <div class="input-hint" id="longUrlHint"></div>
+        </div>
+        <div class="form-group">
+            <label>自定义短码 (可选，不填则自动生成)</label>
+            <input type="text" id="customCode" placeholder="如: golang，限1-16位字母数字" onkeydown="if(event.key === 'Enter') createLink()">
+            <div class="input-hint" id="customCodeHint"></div>
+        </div>
+        <div class="form-group">
+            <label>有效期（默认 30 天，可在下方修改）</label>
+            <select id="expireDays">
+                <option value="0" selected>30 天（默认）</option>
+                <option value="-1">永久（不失效）</option>
+                <option value="1">1 天</option>
+                <option value="7">7 天</option>
+                <option value="90">90 天</option>
+            </select>
+        </div>
+        <button onclick="createLink()">立即生成</button>
+
+        <!-- 生成结果容器 -->
+        <div id="createResult" class="result" style="display: none;"></div>
+    </div>
+
+    <!-- 查询详情模块 -->
+    <div class="card" id="queryCard">
+        <h2>📊 查看统计</h2>
+        <div class="form-group">
+            <label>输入短码 (Code)</label>
+            <input type="text" id="queryCode" placeholder="输入生成过的短码" onkeydown="if(event.key === 'Enter') queryLink()">
+        </div>
+        <button onclick="queryLink()">查询详情</button>
+
+        <!-- 查询结果容器 -->
+        <div id="queryResult" class="result" style="display: none; background: #EFF6FF; border-color: #3B82F6; color: #1E3A8A;"></div>
+    </div>
+
+    <!-- 我的短链列表 -->
+    <div class="card" id="listCard">
+        <div class="card-head">
+            <h2>📋 我的短链</h2>
+            <a href="/links.html" class="btn-link">查看全部 →</a>
+        </div>
+        <div id="myLinks" class="links-table-wrap"></div>
+    </div>
+
+    <!-- 页尾模块 -->
+    <footer>
+        <div>
+            © 2026 sniplink. Built with ❤️ by
+            <a href="https://gitee.com/SupermusicA" target="_blank">Aaj</a>
+        </div>
+
+        <div class="social-links">
+            <a href="https://gitee.com/SupermusicA/sniplink" target="_blank">🇨🇳 Gitee 源码</a>
+            <span class="divider">|</span>
+            <a href="https://github.com/SuperApeA/sniplink" target="_blank">🌍 GitHub 源码</a>
+            <span class="divider">|</span>
+            <a href="https://go.dev" target="_blank">Powered by Go &amp; Gin</a>
+        </div>
+    </footer>
+
+    <!-- 脚本按依赖顺序加载：api -> ui -> auth -> links -> 入口 -->
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/ui.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/links.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
