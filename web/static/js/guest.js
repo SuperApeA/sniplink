@@ -23,7 +23,7 @@ async function handleGuestCreate(event) {
 
   url = normalizeUrlInput(url);
   if (!isValidHttpUrl(url)) {
-    return setUrlInvalid("请输入以 http:// 或 https:// 开头的链接");
+    return setUrlInvalid("请输入有效的网址，例如 https://example.com");
   }
 
   setButtonLoading(button, true, "生成中…");

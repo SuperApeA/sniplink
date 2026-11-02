@@ -74,7 +74,7 @@ async function handleCreate(event) {
 
   url = normalizeUrlInput(url);
   if (!isValidHttpUrl(url)) {
-    return showUrlHint("请输入以 http:// 或 https:// 开头的链接");
+    return showUrlHint("请输入有效的网址，例如 https://example.com");
   }
 
   if (code && !/^[0-9A-Za-z_-]{1,16}$/.test(code)) {

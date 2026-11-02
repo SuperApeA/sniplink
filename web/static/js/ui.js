@@ -124,7 +124,14 @@ function normalizeUrlInput(value) {
 function isValidHttpUrl(value) {
   try {
     const url = new URL(value);
-    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.host);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (!url.host) return false;
+    // 拒绝单标签主机名（如 https://abc）：URL 规范允许解析，但公网不可访问，
+    // 会被用来生成"看起来合法"的垃圾短链。有效的目标只有三种：
+    // 带点的域名、localhost（本地调试）、含冒号的 IPv6 字面量。
+    const host = url.hostname;
+    if (host !== "localhost" && !host.includes(".") && !host.includes(":")) return false;
+    return true;
   } catch {
     return false;
   }

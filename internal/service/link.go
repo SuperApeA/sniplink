@@ -318,6 +318,13 @@ func normalizeURL(raw string) (string, error) {
 	if u.Host == "" {
 		return "", ErrInvalidURL
 	}
+	// 拒绝单标签主机名（如 https://abc）：URL 规范允许解析，但公网不可访问，
+	// 会被滥用来生成"看起来合法"的垃圾短链。有效的目标只有三种：
+	// 带点的域名、localhost（本地/内网调试）、含冒号的 IPv6 字面量。
+	host := u.Hostname()
+	if host != "localhost" && !strings.Contains(host, ".") && !strings.Contains(host, ":") {
+		return "", ErrInvalidURL
+	}
 	return u.String(), nil
 }
 
