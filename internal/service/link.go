@@ -66,7 +66,7 @@ func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, tt
 		return nil, err
 	}
 
-	link := &model.Link{URL: target, UserID: userID}
+	link := &model.Link{URL: target, UserID: userID, Enabled: true}
 	if ttl > 0 {
 		exp := time.Now().Add(ttl)
 		link.ExpiresAt = &exp
@@ -127,6 +127,12 @@ func (s *LinkService) Resolve(ctx context.Context, code string) (string, error) 
 	}
 
 	now := time.Now()
+	if !link.Enabled {
+		// 已禁用:按"不存在"处理,并写入空值缓存挡住后续穿透。
+		// SetEnabled 在重新启用时会清掉这个标记,跳转立即恢复。
+		_ = s.cache.SetNotFound(ctx, code, s.cfg.Redis.EmptyCacheTTL)
+		return "", ErrNotFound
+	}
 	if link.IsExpired(now) {
 		_ = s.cache.SetNotFound(ctx, code, s.cfg.Redis.EmptyCacheTTL)
 		return "", ErrNotFound
@@ -169,6 +175,20 @@ func (s *LinkService) GetUserLinks(ctx context.Context, userID uint64) (*[]model
 
 func (s *LinkService) Delete(ctx context.Context, code string) error {
 	if err := s.repo.DeleteByCode(ctx, code); err != nil {
+		return err
+	}
+	_ = s.cache.Del(ctx, code)
+	return nil
+}
+
+// SetEnabled 启用或禁用短链。禁用后跳转立即视为不存在,可随时恢复。
+// 与 Delete 的契约一致:存在性与归属校验由 handler 层先行完成(先 Get 再操作),
+// 本方法对不存在的短码返回 nil 且无副作用危害。
+// 两个方向都清缓存:禁用要清掉热缓存(缓存里只有目标 URL,没有启用状态,
+// 不清则已禁用的短链仍会继续 302);启用要清掉可能残留的"不存在"空值标记,
+// 否则最长会在 EmptyCacheTTL 内无法恢复跳转。
+func (s *LinkService) SetEnabled(ctx context.Context, code string, enabled bool) error {
+	if err := s.repo.SetEnabledByCode(ctx, code, enabled); err != nil {
 		return err
 	}
 	_ = s.cache.Del(ctx, code)

@@ -29,11 +29,16 @@ function showCodeHint(message) {
   showHint("customCodeHint", message);
 }
 
+function showExpireHint(message) {
+  showHint("expireHint", message);
+}
+
 function clearCreateHints() {
   document.getElementById("urlRow")?.classList.remove("is-invalid");
   document.getElementById("codeField")?.classList.remove("is-invalid");
   clearHint("longUrlHint");
   clearHint("customCodeHint");
+  clearHint("expireHint");
 }
 
 function updateSnapPreview() {
@@ -95,13 +100,26 @@ async function handleCreate(event) {
     return showCodeHint("这个短码是系统保留字，请换一个");
   }
 
-  let expireDays = parseInt(expireSelect?.value ?? "0", 10);
-  if (Number.isNaN(expireDays)) expireDays = 0;
+  let expireIn = 0;
+  if (expireSelect?.value === "custom") {
+    // 自定义天数：1–365 的整数，换算成秒（后端上限 365 天）
+    const customInput = document.getElementById("customExpireDays");
+    const raw = customInput?.value.trim() ?? "";
+    const days = Number.parseInt(raw, 10);
+    if (!raw || Number.isNaN(days) || days < 1 || days > 365) {
+      return showExpireHint("请输入 1–365 之间的整数天数");
+    }
+    expireIn = days * 86400;
+  } else {
+    let expireDays = parseInt(expireSelect?.value ?? "0", 10);
+    if (Number.isNaN(expireDays)) expireDays = 0;
+    expireIn = expireDays === -1 ? -1 : expireDays > 0 ? expireDays * 86400 : 0;
+  }
 
   const body = {
     url,
     custom_code: code,
-    expire_in: expireDays === -1 ? -1 : expireDays > 0 ? expireDays * 86400 : 0
+    expire_in: expireIn
   };
 
   setButtonLoading(button, true, "生成中…");
@@ -289,6 +307,16 @@ function initCreateForm() {
     updateSnapPreview();
   });
 
+  const expireSelect = document.getElementById("expireDays");
+  const customExpireInput = document.getElementById("customExpireDays");
+  expireSelect?.addEventListener("change", () => {
+    if (!customExpireInput) return;
+    customExpireInput.hidden = expireSelect.value !== "custom";
+    clearHint("expireHint");
+    if (!customExpireInput.hidden) customExpireInput.focus();
+  });
+  customExpireInput?.addEventListener("input", () => clearHint("expireHint"));
+
   pasteButton?.addEventListener("click", async () => {
     try {
       const text = await navigator.clipboard.readText();
@@ -327,19 +355,7 @@ function initCreateForm() {
 }
 
 function initShortcuts() {
-  document.addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      document.getElementById("create")?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start"
-      });
-      window.setTimeout(() => document.getElementById("longUrl")?.focus(), 160);
-    }
-  });
-
+  // 空状态"开始创建"按钮：滚动已由锚点完成，这里只负责聚焦输入框
   document.addEventListener("click", (event) => {
     if (!event.target.closest("[data-focus-create]")) return;
     event.preventDefault();

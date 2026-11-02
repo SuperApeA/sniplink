@@ -51,7 +51,8 @@ const ICON_PATHS = {
   arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   lock: '<rect x="5" y="10" width="14" height="10" rx="1.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/>'
+  refresh: '<path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/>',
+  power: '<path d="M12 3v8"/><path d="M6.2 6.6a8 8 0 1 0 11.6 0"/>'
 };
 
 function icon(name, className = "") {
@@ -108,6 +109,10 @@ function formatRelative(value) {
 
 function isExpired(link) {
   return Boolean(link.expires_at) && new Date(link.expires_at).getTime() <= Date.now();
+}
+
+function isDisabled(link) {
+  return link.enabled === false;
 }
 
 function expiryLabel(link) {

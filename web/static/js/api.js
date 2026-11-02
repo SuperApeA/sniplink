@@ -28,6 +28,7 @@ const ERROR_DICT = {
   "code is reserved": "这个短码是系统保留字，请换一个",
   "custom code already taken": "这个短码已经被占用，换一个试试",
   "link not found": "短链不存在或已过期",
+  "expire_in too large": "有效期最长一年，请调小天数",
   "invalid parameters": "提交的内容不完整，请检查后重试",
   "username already exists": "这个用户名已经被注册",
   "invalid username or password": "用户名或密码不正确",
@@ -61,6 +62,7 @@ function demoSeed() {
       code: "go",
       url: "https://go.dev/doc/effective_go",
       click_count: 428,
+      enabled: true,
       created_at: new Date(now - 2 * day).toISOString(),
       expires_at: null
     },
@@ -68,6 +70,7 @@ function demoSeed() {
       code: "design",
       url: "https://www.figma.com/community/file/1234567890/design-system-starter",
       click_count: 312,
+      enabled: true,
       created_at: new Date(now - 5 * day).toISOString(),
       expires_at: new Date(now + 85 * day).toISOString()
     },
@@ -75,6 +78,7 @@ function demoSeed() {
       code: "blog",
       url: "https://github.com/SuperApeA/sniplink/blob/main/README.md",
       click_count: 207,
+      enabled: true,
       created_at: new Date(now - 8 * day).toISOString(),
       expires_at: new Date(now + 22 * day).toISOString()
     },
@@ -82,13 +86,16 @@ function demoSeed() {
       code: "notes",
       url: "https://developer.mozilla.org/zh-CN/docs/Web/API/Clipboard_API",
       click_count: 96,
+      enabled: true,
       created_at: new Date(now - 12 * day).toISOString(),
       expires_at: new Date(now + 7 * day).toISOString()
     },
     {
+      // 演示"已禁用"状态：跳转立即失效，可随时恢复
       code: "team",
       url: "https://example.com/handbook/onboarding?source=email&section=first-week",
       click_count: 41,
+      enabled: false,
       created_at: new Date(now - 20 * day).toISOString(),
       expires_at: null
     },
@@ -96,6 +103,7 @@ function demoSeed() {
       code: "old",
       url: "https://example.com/archive/2025",
       click_count: 18,
+      enabled: true,
       created_at: new Date(now - 60 * day).toISOString(),
       expires_at: new Date(now - 2 * day).toISOString()
     }
@@ -164,6 +172,7 @@ async function demoRequest(path, options = {}) {
       code,
       url: body.url,
       click_count: 0,
+      enabled: true,
       created_at: now.toISOString(),
       expires_at: expiresAt
     });
@@ -173,10 +182,28 @@ async function demoRequest(path, options = {}) {
         code,
         short_url: `https://sniplink.app/${code}`,
         url: body.url,
+        enabled: true,
         expires_at: expiresAt
       },
       201
     );
+  }
+
+  // PATCH /links/:code/enabled — 启用/禁用
+  const enabledMatch = path.match(/^\/links\/([^/]+)\/enabled$/);
+  if (enabledMatch && method === "PATCH") {
+    const code = decodeURIComponent(enabledMatch[1]);
+    const link = demoStore.links.find((item) => item.code === code);
+    if (!link) return demoJson({ error: "link not found" }, 404);
+    link.enabled = Boolean(body?.enabled);
+    return demoJson({
+      code: link.code,
+      url: link.url,
+      click_count: link.click_count,
+      created_at: link.created_at,
+      expires_at: link.expires_at,
+      enabled: link.enabled
+    });
   }
 
   const match = path.match(/^\/links\/([^/]+)$/);

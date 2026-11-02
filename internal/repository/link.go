@@ -42,6 +42,16 @@ func (r *LinkRepo) IncrClick(ctx context.Context, code string, delta int64) erro
 		UpdateColumn("click_count", gorm.Expr("click_count + ?", delta)).Error
 }
 
+// SetEnabledByCode 更新短链启用状态。
+// 注意：不检查 RowsAffected——把已处于目标状态的行再更新一次时,
+// MySQL 返回 affected=0,并不代表行不存在;存在性与归属校验由 handler 层先行完成。
+func (r *LinkRepo) SetEnabledByCode(ctx context.Context, code string, enabled bool) error {
+	return r.db.WithContext(ctx).
+		Model(&model.Link{}).
+		Where("code = ?", code).
+		Update("enabled", enabled).Error
+}
+
 func (r *LinkRepo) DeleteByCode(ctx context.Context, code string) error {
 	return r.db.WithContext(ctx).Where("code = ?", code).Delete(&model.Link{}).Error
 }

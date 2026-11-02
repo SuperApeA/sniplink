@@ -336,6 +336,46 @@ code {
   color: var(--danger);
 }
 
+/* 启用/禁用：带文字的药丸按钮，状态语义用颜色表达 */
+.toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.toggle-btn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.toggle-btn--off:hover {
+  background: #fdf3e7;
+  border-color: rgba(180, 83, 9, 0.4);
+  color: #b45309;
+}
+
+.toggle-btn--on {
+  background: var(--ok-soft);
+  border-color: rgba(16, 154, 82, 0.35);
+  color: var(--ok);
+}
+
+.toggle-btn--on:hover {
+  background: #d9f0e3;
+  border-color: rgba(16, 154, 82, 0.55);
+  color: #0c7a40;
+}
+
 .icon-btn.is-copied {
   color: var(--ok);
   border-color: rgba(16, 154, 82, 0.35);
@@ -786,22 +826,13 @@ body {
   align-items: flex-end;
   justify-content: space-between;
   gap: 18px;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
 
-.page-kicker {
-  margin: 0 0 8px;
+.page-date {
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12.5px;
   color: var(--faint);
-}
-
-.page-kicker b {
-  color: var(--accent-text);
-  font-weight: 600;
 }
 
 .page-title {
@@ -843,19 +874,17 @@ body {
   padding: 22px 24px 0;
 }
 
-.panel-kicker {
-  margin: 0 0 6px;
+.panel-tag {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--accent-pale);
+  border-radius: 999px;
+  background: var(--accent-soft);
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.panel-kicker b {
-  color: var(--accent-text);
+  font-size: 10.5px;
   font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-text);
 }
 
 .panel-title {
@@ -1331,8 +1360,48 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
   gap: 22px;
-  align-items: start;
   margin-bottom: 26px;
+}
+
+/* 统计带——数字直接放在纸面上，竖向发丝线分隔 */
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 22px;
+  padding: 20px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 26px;
+  border-left: 1px solid var(--line);
+}
+
+.stat:first-child {
+  border-left: 0;
+}
+
+.stat-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 创建面板 */
@@ -1634,80 +1703,13 @@ body {
 /* 概览侧栏 */
 
 .overview {
-  padding-bottom: 20px;
+  display: flex;
+  flex-direction: column;
 }
 
 .overview-body {
-  padding: 18px 24px 0;
-}
-
-.overview-big {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.overview-label {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.overview-number {
-  font-family: var(--font-mono);
-  font-size: 38px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-mini {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.overview-mini > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.overview-mini strong {
-  font-family: var(--font-mono);
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-top {
-  padding-top: 16px;
-}
-
-.overview-subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.overview-subhead span:last-child {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  color: var(--faint);
+  flex: 1;
+  padding: 16px 24px 0;
 }
 
 .top-link {
@@ -1762,7 +1764,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 16px 24px 0;
+  margin: auto 24px 20px;
   padding: 11px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -1796,10 +1798,10 @@ body {
 
 .link-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 40px;
+  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
   align-items: center;
   gap: 18px;
-  padding: 14px 24px;
+  padding: 15px 24px;
   border-top: 1px solid var(--line);
   transition: background-color 0.14s var(--ease);
 }
@@ -1825,11 +1827,11 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .short-host {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .short-code {
@@ -1867,8 +1869,8 @@ body {
   gap: 6px;
   max-width: 100%;
   min-width: 0;
-  font-size: 13.5px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--ink-2);
 }
 
 .dest-anchor > span {
@@ -1903,22 +1905,22 @@ body {
 }
 
 .link-clicks strong {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ink);
 }
 
 .link-clicks span {
   font-family: var(--font-sans);
-  font-size: 11.5px;
-  color: var(--faint);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .link-status {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .status-line {
@@ -1946,14 +1948,29 @@ body {
   box-shadow: none;
 }
 
-.status-expiry {
+/* 已禁用：琥珀色圆点，短码去强调 */
+.link-status.is-disabled .status-line {
+  color: #b45309;
+}
+
+.link-status.is-disabled .status-dot {
+  background: #b45309;
+  box-shadow: none;
+}
+
+.link-row--disabled .short-code {
   color: var(--faint);
-  font-size: 12px;
+}
+
+.status-expiry {
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
 .link-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 4px;
 }
 
 /* Ledger（链接库列表） */
@@ -1968,16 +1985,16 @@ body {
 
 .ledger-head {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 40px;
+  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
   gap: 18px;
   padding: 12px 24px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .ledger.is-empty .ledger-head {
@@ -2183,7 +2200,7 @@ body {
 
 .skeleton-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 40px;
+  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
   gap: 18px;
   align-items: center;
   padding: 20px 24px;
@@ -2196,6 +2213,7 @@ body {
 
 .skeleton-line {
   display: block;
+  min-width: 24px;
   height: 13px;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--line) 25%, var(--surface-2) 45%, var(--line) 65%);
@@ -2350,7 +2368,7 @@ body {
   .link-row,
   .ledger-head,
   .skeleton-row {
-    grid-template-columns: minmax(180px, 1fr) minmax(0, 1.6fr) 88px 40px;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 1.6fr) 88px 96px;
   }
 
   .ledger-head > :nth-child(4),
@@ -2372,7 +2390,7 @@ body {
   .link-row,
   .ledger-head,
   .skeleton-row {
-    grid-template-columns: minmax(0, 1fr) auto 40px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: 8px;
   }
 
@@ -2443,6 +2461,25 @@ body {
     width: calc(100% - 36px);
   }
 
+  .stat-strip {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 18px;
+    padding: 16px 0;
+  }
+
+  .stat {
+    padding: 2px 20px;
+    border-left: 0;
+  }
+
+  .stat:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+
+  .stat-value {
+    font-size: 24px;
+  }
+
   .app-header-inner {
     gap: 14px;
   }
@@ -2510,10 +2547,6 @@ body {
 @media (max-width: 420px) {
   .user-trigger {
     padding: 4px;
-  }
-
-  .overview-number {
-    font-size: 32px;
   }
 }
 

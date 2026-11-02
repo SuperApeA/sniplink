@@ -32,7 +32,8 @@ function totalClicks(links = linksState.links) {
 }
 
 function activeLinks(links = linksState.links) {
-  return links.filter((link) => !isExpired(link));
+  // "有效" = 未过期且未被禁用
+  return links.filter((link) => !isExpired(link) && !isDisabled(link));
 }
 
 /* --------------------------------------------------------------------------
@@ -44,13 +45,18 @@ function linkRowTemplate(link, compact = false) {
   const shortFull = escapeHTML(shortUrl);
   const code = escapeHTML(link.code);
   const url = escapeHTML(link.url);
+  // 状态优先级：已过期 > 已禁用 > 有效
+  const disabled = isDisabled(link);
   const expired = isExpired(link);
-  const status = expired ? "已过期" : "有效";
+  const status = expired ? "已过期" : disabled ? "已禁用" : "有效";
   const expiry = escapeHTML(expiryLabel(link));
   const created = escapeHTML(formatRelative(link.created_at));
   const clicks = formatNumber(link.click_count);
+  const rowClass = ["link-row", compact ? "link-row--compact" : "", disabled ? "link-row--disabled" : ""]
+    .filter(Boolean)
+    .join(" ");
 
-  return `<article class="link-row${compact ? " link-row--compact" : ""}" data-code="${code}">
+  return `<article class="${rowClass}" data-code="${code}">
     <div class="link-short">
       <a class="short-anchor" href="${shortFull}" target="_blank" rel="noopener noreferrer" title="${shortFull}">
         <span class="short-host">${escapeHTML(siteHost())}/</span><span class="short-code">${code}</span>
@@ -63,7 +69,7 @@ function linkRowTemplate(link, compact = false) {
       </a>
     </div>
     <div class="link-clicks"><strong>${clicks}</strong><span>次点击</span></div>
-    <div class="link-status ${expired ? "is-expired" : "is-active"}">
+    <div class="link-status ${expired ? "is-expired" : disabled ? "is-disabled" : "is-active"}">
       <span class="status-line"><span class="status-dot"></span>${status}</span>
       <span class="status-expiry" title="创建于 ${created}">${expiry}</span>
     </div>
@@ -71,6 +77,7 @@ function linkRowTemplate(link, compact = false) {
       compact
         ? ""
         : `<div class="link-actions">
+            <button class="toggle-btn ${disabled ? "toggle-btn--on" : "toggle-btn--off"}" type="button" data-toggle="${code}" data-enabled="${disabled ? "true" : "false"}" aria-label="${disabled ? "启用" : "禁用"}短链 ${code}" title="${disabled ? "恢复跳转" : "停用后访问将提示不存在"}">${icon("power")}<span>${disabled ? "启用" : "禁用"}</span></button>
             <button class="icon-btn icon-btn--danger" type="button" data-delete="${code}" aria-label="删除短链 ${code}" title="删除">${icon("trash")}</button>
           </div>`
     }
@@ -100,6 +107,36 @@ function renderLoadError(container) {
     <p>请检查网络连接，稍后再试。</p>
     <button class="btn btn--ghost btn--sm" type="button" data-retry>${icon("refresh")}<span>重新加载</span></button>
   </div>`;
+}
+
+/* --------------------------------------------------------------------------
+   启用 / 禁用
+   -------------------------------------------------------------------------- */
+
+async function setLinkEnabled(code, enabled) {
+  try {
+    const response = await apiRequest(`/links/${encodeURIComponent(code)}/enabled`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled })
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      showToast(translateError(data.error), "error");
+      return false;
+    }
+
+    // 成功后本地同步状态并广播重绘，避免整表重新拉取
+    const link = linksState.links.find((item) => item.code === code);
+    if (link) link.enabled = enabled;
+    document.dispatchEvent(new CustomEvent(LINKS_UPDATED_EVENT));
+    showToast(enabled ? "短链已启用，跳转恢复。" : "短链已禁用，跳转立即失效。");
+    return true;
+  } catch (error) {
+    if (error && error.status === 401) return false;
+    showToast("操作失败，请稍后再试。", "error");
+    return false;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -151,12 +188,17 @@ function initDeleteDialog() {
   });
 }
 
-/* --------------------------------------------------------------------------
-   全局：错误态重试
-   -------------------------------------------------------------------------- */
-
+// 全局：错误态重试、启停切换
 document.addEventListener("click", (event) => {
-  if (!event.target.closest("[data-retry]")) return;
-  event.preventDefault();
-  loadMyLinks();
+  const toggleButton = event.target.closest("[data-toggle]");
+  if (toggleButton) {
+    event.preventDefault();
+    setLinkEnabled(toggleButton.dataset.toggle, toggleButton.dataset.enabled === "true");
+    return;
+  }
+
+  if (event.target.closest("[data-retry]")) {
+    event.preventDefault();
+    loadMyLinks();
+  }
 });

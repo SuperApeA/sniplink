@@ -36,7 +36,13 @@ type CreateLinkResponse struct {
 	Code      string     `json:"code"`
 	ShortURL  string     `json:"short_url"`
 	URL       string     `json:"url"`
+	Enabled   bool       `json:"enabled"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
+// SetEnabledRequest 启用/禁用请求。用指针以便区分"未传"与显式 false。
+type SetEnabledRequest struct {
+	Enabled *bool `json:"enabled" binding:"required"`
 }
 
 func (h *LinkHandler) CreateLink(c *gin.Context) {
@@ -91,6 +97,7 @@ func (h *LinkHandler) CreateLink(c *gin.Context) {
 		Code:      link.Code,
 		ShortURL:  shortURL,
 		URL:       link.URL,
+		Enabled:   link.Enabled,
 		ExpiresAt: link.ExpiresAt,
 	})
 }
@@ -124,6 +131,55 @@ func (h *LinkHandler) GetLink(c *gin.Context) {
 		"click_count": link.ClickCount,
 		"created_at":  link.CreatedAt,
 		"expires_at":  link.ExpiresAt,
+		"enabled":     link.Enabled,
+	})
+}
+
+// SetLinkEnabled 启用或禁用短链。禁用后跳转立即失效,可随时恢复。
+func (h *LinkHandler) SetLinkEnabled(c *gin.Context) {
+	// 安全提取 user_id
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+	userID := userIDVal.(uint64)
+
+	var req SetEnabledRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		status, msg := mapErr(service.ErrInvalidParams)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+
+	// 归属校验:与 GetLink/DeleteLink 同模式,先查出短链再确认归属
+	link, err := h.svc.Get(c.Request.Context(), c.Param("code"))
+	if err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	if link.UserID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"error": "permission denied"})
+		return
+	}
+
+	if err := h.svc.SetEnabled(c.Request.Context(), c.Param("code"), *req.Enabled); err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+
+	// 更新成功后,数据库状态即为请求值,直接在已查出的对象上覆写返回,
+	// 省一次回查。响应结构与 GetLink 保持一致。
+	link.Enabled = *req.Enabled
+	c.JSON(http.StatusOK, gin.H{
+		"code":        link.Code,
+		"url":         link.URL,
+		"click_count": link.ClickCount,
+		"created_at":  link.CreatedAt,
+		"expires_at":  link.ExpiresAt,
+		"enabled":     link.Enabled,
 	})
 }
 

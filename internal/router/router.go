@@ -42,6 +42,7 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		// TODO: 后续把url改成link，前后端都要改
 		protected.POST("/links", linkHandle.CreateLink)
 		protected.GET("/links/:code", linkHandle.GetLink)
+		protected.PATCH("/links/:code/enabled", linkHandle.SetLinkEnabled)
 		protected.DELETE("/links/:code", linkHandle.DeleteLink)
 		protected.GET("/links/my_links", linkHandle.GetUserLinks)
 	}

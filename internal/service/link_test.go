@@ -35,6 +35,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		code VARCHAR(16) NOT NULL UNIQUE,
 		url VARCHAR(2048) NOT NULL,
 		click_count BIGINT NOT NULL DEFAULT 0,
+		enabled BOOLEAN NOT NULL DEFAULT 1,
 		expires_at DATETIME,
 		user_id BIGINT NOT NULL,
 		created_at DATETIME NOT NULL,
@@ -233,5 +234,77 @@ func TestDelete(t *testing.T) {
 	db.Model(&model.Link{}).Where("code = ?", "d").Count(&cnt)
 	if cnt != 0 {
 		t.Fatal("短链未被删除")
+	}
+}
+
+// ---------- 启用/禁用测试 ----------
+
+func TestShortenDefaultsEnabled(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+
+	link, err := svc.Shorten(context.Background(), "https://go.dev", "", 0, 1)
+	if err != nil {
+		t.Fatalf("shorten: %v", err)
+	}
+	var row model.Link
+	if err := db.Where("code = ?", link.Code).First(&row).Error; err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if !row.Enabled {
+		t.Fatal("新建短链应默认启用")
+	}
+}
+
+func TestSetEnabledDisableAndEnable(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "t", URL: "https://x.com", UserID: 1})
+
+	// 预热缓存,构造"缓存是热的"这一最不利场景
+	if u, err := svc.Resolve(context.Background(), "t"); err != nil || u != "https://x.com" {
+		t.Fatalf("预热: u=%q err=%v", u, err)
+	}
+
+	// 禁用后:即使缓存是热的,也必须立即不可跳转
+	if err := svc.SetEnabled(context.Background(), "t", false); err != nil {
+		t.Fatalf("disable: %v", err)
+	}
+	if _, err := svc.Resolve(context.Background(), "t"); err != ErrNotFound {
+		t.Fatalf("禁用后应 ErrNotFound, 实际 %v", err)
+	}
+
+	// 禁用期间的 Resolve 会写入"不存在"空值标记;启用必须清掉它,跳转立即恢复
+	if err := svc.SetEnabled(context.Background(), "t", true); err != nil {
+		t.Fatalf("enable: %v", err)
+	}
+	u, err := svc.Resolve(context.Background(), "t")
+	if err != nil || u != "https://x.com" {
+		t.Fatalf("启用后应恢复跳转, u=%q err=%v", u, err)
+	}
+}
+
+func TestSetEnabledIdempotent(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "same", URL: "https://x.com", UserID: 1})
+
+	// 把已禁用的链接再禁一次:不能因 affected rows=0 而误报不存在
+	if err := svc.SetEnabled(context.Background(), "same", false); err != nil {
+		t.Fatalf("disable1: %v", err)
+	}
+	if err := svc.SetEnabled(context.Background(), "same", false); err != nil {
+		t.Fatalf("disable2(重复禁用): %v", err)
+	}
+}
+
+func TestSetEnabledNotFound(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	// 与 Delete 契约一致:不存在的短码返回 nil(存在性由 handler 先 Get 校验),
+	// 这里只验证不会 panic、不会误报错误。
+	if err := svc.SetEnabled(context.Background(), "ghost", true); err != nil {
+		t.Fatalf("对不存在短码应返回 nil, 实际 %v", err)
 	}
 }

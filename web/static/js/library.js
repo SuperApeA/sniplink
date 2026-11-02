@@ -16,15 +16,18 @@ function renderLibrary() {
 
   const all = linksState.links;
   const active = activeLinks();
+  const disabled = all.filter(isDisabled);
   const expired = all.filter(isExpired);
   const ledger = document.getElementById("ledger");
   const foot = document.getElementById("listFoot");
 
   const countAll = document.getElementById("countAll");
   const countActive = document.getElementById("countActive");
+  const countDisabled = document.getElementById("countDisabled");
   const countExpired = document.getElementById("countExpired");
   if (countAll) countAll.textContent = all.length;
   if (countActive) countActive.textContent = active.length;
+  if (countDisabled) countDisabled.textContent = disabled.length;
   if (countExpired) countExpired.textContent = expired.length;
 
   const subtitle = document.getElementById("librarySubtitle");
@@ -52,7 +55,8 @@ function renderLibrary() {
   const query = libraryState.search.trim().toLowerCase();
   let filtered = all.slice();
 
-  if (libraryState.filter === "active") filtered = filtered.filter((link) => !isExpired(link));
+  if (libraryState.filter === "active") filtered = filtered.filter((link) => !isExpired(link) && !isDisabled(link));
+  if (libraryState.filter === "disabled") filtered = filtered.filter(isDisabled);
   if (libraryState.filter === "expired") filtered = filtered.filter(isExpired);
   if (query) {
     filtered = filtered.filter(

@@ -50,19 +50,34 @@
   <main class="page">
     <div class="container">
       <div class="page-head reveal reveal-1">
-        <div>
-          <p class="page-kicker"><b>SNIPLINK</b> · CONSOLE · <span id="today"></span></p>
-          <h1 class="page-title" id="greeting">你好。</h1>
-          <p class="page-sub">粘贴一条长链接，按 <span class="kbd">Ctrl</span> <span class="kbd">K</span> 随时回到这里。</p>
-        </div>
+        <h1 class="page-title" id="greeting">你好。</h1>
+        <span class="page-date" id="today"></span>
       </div>
+
+      <section class="stat-strip reveal reveal-2" aria-label="数据概览">
+        <div class="stat">
+          <span class="stat-label">累计点击</span>
+          <span class="stat-value" id="overviewClicks">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">短链总数</span>
+          <span class="stat-value" id="ovTotal">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">有效短链</span>
+          <span class="stat-value" id="ovActive">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">平均点击</span>
+          <span class="stat-value" id="ovAvg">0</span>
+        </div>
+      </section>
 
       <div class="dash-grid">
         <!-- 创建面板 -->
-        <section class="panel create-panel reveal reveal-2" id="create" aria-labelledby="createTitle">
+        <section class="panel create-panel reveal reveal-3" id="create" aria-labelledby="createTitle">
           <div class="panel-head">
             <div>
-              <p class="panel-kicker"><b>01</b> / CREATE</p>
               <h2 class="panel-title" id="createTitle">新建短链</h2>
               <p class="panel-note">支持自定义短码与有效期，生成后即可复制分享。</p>
             </div>
@@ -99,14 +114,18 @@
                 <div class="select-wrap">
                   <select class="input" id="expireDays" name="expireDays" aria-label="有效期">
                     <option value="0">默认 30 天</option>
+                    <option value="1">1 天</option>
                     <option value="7">7 天</option>
                     <option value="30">30 天</option>
                     <option value="90">90 天</option>
                     <option value="365">1 年</option>
                     <option value="-1">永久有效</option>
+                    <option value="custom">自定义天数…</option>
                   </select>
                   <svg class="select-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                 </div>
+                <input class="input" id="customExpireDays" type="number" min="1" max="365" step="1" inputmode="numeric" placeholder="自定义天数（1–365）" aria-describedby="expireHint" hidden>
+                <p class="field-hint" id="expireHint" data-for="customExpireDays"></p>
               </div>
             </div>
 
@@ -119,28 +138,17 @@
           <div class="result-ticket" id="createResult" hidden></div>
         </section>
 
-        <!-- 概览侧栏 -->
-        <aside class="panel overview reveal reveal-3" aria-label="数据概览">
+        <!-- 最受欢迎 -->
+        <aside class="panel overview reveal reveal-3" aria-label="最受欢迎">
           <div class="panel-head">
             <div>
-              <p class="panel-kicker"><b>02</b> / OVERVIEW</p>
-              <h2 class="panel-title">数据概览</h2>
+              <h2 class="panel-title">最受欢迎</h2>
+              <p class="panel-note">点击量最高的三条短链。</p>
             </div>
+            <span class="panel-tag">TOP 3</span>
           </div>
           <div class="overview-body">
-            <div class="overview-big">
-              <span class="overview-label">累计点击</span>
-              <span class="overview-number" id="overviewClicks">0</span>
-            </div>
-            <div class="overview-mini">
-              <span>短链总数<strong id="ovTotal">0</strong></span>
-              <span>有效短链<strong id="ovActive">0</strong></span>
-              <span>平均点击<strong id="ovAvg">0</strong></span>
-            </div>
-            <div class="overview-top">
-              <div class="overview-subhead"><span>最受欢迎</span><span>TOP 3</span></div>
-              <div id="topLinks"></div>
-            </div>
+            <div id="topLinks"></div>
           </div>
           <a class="overview-link" href="links.html">
             <span>打开链接库</span>
@@ -153,7 +161,6 @@
       <section class="panel recent reveal reveal-4" aria-labelledby="recentTitle">
         <div class="panel-head">
           <div>
-            <p class="panel-kicker"><b>03</b> / RECENT</p>
             <h2 class="panel-title" id="recentTitle">最近的短链</h2>
             <p class="panel-note">最新创建的几条，点击短码可打开，旁边的按钮可复制。</p>
           </div>
