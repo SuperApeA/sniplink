@@ -37,6 +37,7 @@ var reserved = map[string]struct{}{
 type LinkService struct {
 	repo  *repository.LinkRepo
 	cache *cache.LinkCache
+	quota *cache.GuestQuota
 	gen   *idgen.Generator
 	cfg   *config.Config
 
@@ -45,10 +46,11 @@ type LinkService struct {
 	wg     sync.WaitGroup
 }
 
-func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, gen *idgen.Generator, cfg *config.Config) *LinkService {
+func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, cfg *config.Config) *LinkService {
 	s := &LinkService{
 		repo:   repo,
 		cache:  c,
+		quota:  quota,
 		gen:    gen,
 		cfg:    cfg,
 		stats:  make(chan string, 4096),
@@ -87,6 +89,12 @@ func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, tt
 	}
 
 	// 自动生成:Redis 发号 + Base62,DB 唯一索引兜底重试
+	return s.createWithGeneratedCode(ctx, link)
+}
+
+// createWithGeneratedCode 用发号器生成随机短码并落库,唯一索引冲突时重试(最多 5 次)。
+// 供登录用户的自动发号与游客创建两条路径复用。
+func (s *LinkService) createWithGeneratedCode(ctx context.Context, link *model.Link) (*model.Link, error) {
 	for i := 0; i < 5; i++ {
 		id, err := s.gen.Next(ctx)
 		if err != nil {
@@ -94,15 +102,52 @@ func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, tt
 		}
 		link.Code = shortcode.Encode(id)
 		link.ID = 0
-		err = s.repo.Create(ctx, link)
-		if err == nil {
+		if err := s.repo.Create(ctx, link); err == nil {
 			return link, nil
-		}
-		if !errors.Is(err, gorm.ErrDuplicatedKey) {
+		} else if !errors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, err
 		}
 	}
 	return nil, ErrGenFailed
+}
+
+// guestLinkTTL 游客短链固定有效期。免登录创建的链接 24 小时后自动失效,
+// 防止公开接口被当作免费永久外链或钓鱼链接池使用。
+const guestLinkTTL = 24 * time.Hour
+
+// guestDailyQuotaFallback 游客每日配额的兜底值。配置缺失或配了非法值(<=0)时生效,
+// 保证公开接口永远有额度上限,不会因为一次配置失误而完全敞开。
+const guestDailyQuotaFallback = 5
+
+// ShortenGuest 游客创建短链:归属 user_id=0(无账号),固定 24 小时有效期,随机短码。
+// 自定义短码与自定义有效期对游客不可用,参数只收目标 URL 与客户端 IP——
+// 有效期、归属、短码形态完全由服务端决定。
+//
+// 防滥用共三层:组级全局限流(路由层)→ 按 IP 令牌桶(路由层)→ 每 IP 每日配额(本方法,可配置)。
+// 配额计数放在 URL 校验之后:被拒绝的尝试同样占用当日额度,防止用无效请求试探边界;
+// 计数失败(Redis 异常)时放行不阻断——此时发号器同样依赖 Redis,创建会随即失败,无需提前拒绝。
+func (s *LinkService) ShortenGuest(ctx context.Context, rawURL, clientIP string) (*model.Link, error) {
+	target, err := normalizeURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+
+	limit := s.cfg.Sniplink.GuestDailyLimit
+	if limit <= 0 {
+		limit = guestDailyQuotaFallback
+	}
+	if clientIP != "" {
+		count, err := s.quota.IncrToday(ctx, clientIP, time.Now())
+		if err != nil {
+			log.Printf("guest quota incr %s: %v", clientIP, err)
+		} else if count > int64(limit) {
+			return nil, ErrGuestQuotaExceeded
+		}
+	}
+
+	exp := time.Now().Add(guestLinkTTL)
+	link := &model.Link{URL: target, UserID: 0, Enabled: true, ExpiresAt: &exp}
+	return s.createWithGeneratedCode(ctx, link)
 }
 
 // Resolve 解析短码,返回长链接。

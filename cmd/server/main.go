@@ -36,8 +36,9 @@ func main() {
 	// 3. 组装依赖
 	repo := repository.NewLinkRepo(db)
 	linkCache := cache.NewLinkCache(rdb)
+	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, cfg.Redis.IdgenKey)
-	svc := service.NewLinkService(repo, linkCache, gen, cfg)
+	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, cfg)
 	defer svc.Close() // 确保异步统计的 worker 能安全退出
 
 	// 4.1初始化并配置 Gin 引擎

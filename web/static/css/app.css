@@ -1336,6 +1336,16 @@ body {
   text-align: center;
 }
 
+/* 游客入口（登录页） */
+.guest-entry {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .auth-meta {
   margin: 0;
   display: flex;
@@ -1692,6 +1702,106 @@ body {
 .ticket-copy:hover {
   border-color: var(--accent-pale);
   background: var(--accent-soft);
+}
+
+/* 临时链接警示条（游客创建结果票）——红色系：到期失效不可找回，必须醒目 */
+.ticket-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  border: 1px solid rgba(217, 45, 32, 0.3);
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.ticket-warn .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.ticket-warn b {
+  font-weight: 700;
+}
+
+/* 游客结果票右上角的有效期角标：红色强调 */
+.ticket-expiry--danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* 红色强调文本 */
+.text-danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   游客创建页
+   -------------------------------------------------------------------------- */
+
+.guest-page {
+  display: block;
+}
+
+.guest-wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 40px 24px;
+}
+
+.guest-wrap > .brand .brand-mark {
+  color: var(--ink);
+}
+
+.guest-box {
+  width: min(480px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 28px;
+}
+
+.guest-head {
+  margin-bottom: 20px;
+}
+
+.guest-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.guest-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.guest-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guest-foot {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 
 .ticket-actions {

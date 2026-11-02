@@ -32,6 +32,9 @@ type SniplinkConfig struct {
 	ReadHeaderTimeout time.Duration `mapstructure:"read_header_timeout"`
 	RateLimitRps      float64       `mapstructure:"rate_limit_rps"`
 	RateLimitBurst    int           `mapstructure:"rate_limit_burst"`
+	// GuestDailyLimit 游客(免登录)创建短链的每 IP 每日上限。
+	// 未配置或配了非法值(<=0)时,服务层回退到内置默认值 5。
+	GuestDailyLimit   int           `mapstructure:"guest_daily_limit"`
 	LogMod            string        `mapstructure:"log_mod"`
 }
 

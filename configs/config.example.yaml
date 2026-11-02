@@ -6,6 +6,7 @@ sniplink:
   read_header_timeout: "5s"           # 读取请求头超时
   rate_limit_rps: 800                 # 令牌桶限流：每秒允许通过请求数
   rate_limit_burst: 1600              # 令牌桶突发容量，建议为 rate_limit_rps 的两倍
+  guest_daily_limit: 5                # 游客(免登录)每 IP 每日最多创建的短链条数
   log_mod: "debug"                    # 日志模式：debug | release | test
 
 mysql:

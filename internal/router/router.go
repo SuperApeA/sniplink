@@ -33,6 +33,14 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		// 3.1 公开路由（不需要登录）
 		api.POST("/register", userHandler.Register)
 		api.POST("/login", userHandler.Login)
+
+		// 3.2 游客创建短链:无需登录。防滥用两层——
+		//     本层的按 IP 令牌桶防"短时突发"(每 IP 每分钟 3 次,突发 3);
+		//     service 层的每日配额防"总量摊平"(每 IP 每日 N 条,见 guest_daily_limit 配置)。
+		//     组级全局限流仍然生效。
+		api.POST("/links/guest",
+			middleware.PerIPRateLimit(3.0/60.0, 3, 4096),
+			linkHandle.CreateGuestLink)
 	}
 
 	// 3.2 受保护路由（必须携带有效 Token），添加鉴权中间件
@@ -63,6 +71,7 @@ func setStaticFile(r *gin.Engine) {
 	r.StaticFile("/index.html", "./web/index.html")
 	r.StaticFile("/dashboard.html", "./web/dashboard.html")
 	r.StaticFile("/links.html", "./web/links.html")
+	r.StaticFile("/guest.html", "./web/guest.html")
 
 	// 3. 把 /static 映射到 web/static 目录（挂载整个静态资源文件夹）
 	r.Static("/static", "./web/static")

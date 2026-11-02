@@ -135,6 +135,41 @@ func (h *LinkHandler) GetLink(c *gin.Context) {
 	})
 }
 
+// CreateGuestLink 游客创建短链:无需登录,固定 24 小时有效期,随机短码。
+// 安全边界:有效期、归属、短码形态完全由服务端决定,客户端参数只取目标 URL;
+// 防滥用由路由层的按 IP 令牌桶与 service 层的每日配额(IP 取自 c.ClientIP())共同承担。
+func (h *LinkHandler) CreateGuestLink(c *gin.Context) {
+	var req CreateLinkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	// 游客语义在 service 层强制:忽略 custom_code 与 expire_in,归属 user_id=0;
+	// 每日配额按客户端 IP 计数(Gin 已按可信代理解析出真实来源)
+	link, err := h.svc.ShortenGuest(c.Request.Context(), req.URL, c.ClientIP())
+	if err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+
+	// 动态协议与 Host 拼装,与 CreateLink 保持一致
+	scheme := "http"
+	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
+		scheme = "https"
+	}
+	shortURL := fmt.Sprintf("%s://%s/%s", scheme, c.Request.Host, link.Code)
+
+	c.JSON(http.StatusCreated, CreateLinkResponse{
+		Code:      link.Code,
+		ShortURL:  shortURL,
+		URL:       link.URL,
+		Enabled:   link.Enabled,
+		ExpiresAt: link.ExpiresAt,
+	})
+}
+
 // SetLinkEnabled 启用或禁用短链。禁用后跳转立即失效,可随时恢复。
 func (h *LinkHandler) SetLinkEnabled(c *gin.Context) {
 	// 安全提取 user_id

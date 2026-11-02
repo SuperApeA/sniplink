@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="sniplink 游客创建 — 免注册登录，生成 24 小时有效的临时短链。">
+  <meta name="theme-color" content="#f3f4f6">
+  <title>临时短链 · sniplink</title>
+  <link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+  <link rel="stylesheet" href="static/css/app.css">
+</head>
+<body class="guest-page" data-page="guest">
+  <a class="skip-link" href="#longUrl">跳到创建表单</a>
+
+  <main class="guest-wrap">
+    <a class="brand" href="index.html" aria-label="返回 sniplink 首页">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+        <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+        <circle cx="19.2" cy="4.8" r="1.5" fill="var(--accent)" stroke="none"/>
+      </svg>
+      <span class="brand-name">sniplink</span>
+    </a>
+
+    <section class="guest-box reveal reveal-1">
+      <div class="guest-head">
+        <h1 class="guest-title">临时短链，免登录。</h1>
+        <p class="guest-note">粘贴长链接，立即生成 <b class="text-danger">24 小时有效</b>的短链。到期自动失效，无需注册。</p>
+      </div>
+
+      <form class="guest-form" id="guestForm" novalidate>
+        <div class="create-col">
+          <div class="url-row" id="urlRow">
+            <span class="url-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/><path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/></svg>
+            </span>
+            <input class="url-input" id="longUrl" name="longUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="粘贴长链接，如 https://example.com/…" aria-describedby="longUrlHint" required>
+            <button class="paste-btn" id="pasteBtn" type="button">粘贴</button>
+          </div>
+          <p class="field-hint" id="longUrlHint" data-for="longUrl"></p>
+        </div>
+
+        <button class="btn btn--primary btn--block" id="guestBtn" type="submit">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>生成临时短链</span>
+        </button>
+      </form>
+
+      <div class="result-ticket" id="guestResult" hidden></div>
+    </section>
+
+    <p class="guest-foot">需要长期管理与点击统计？<a class="text-link" href="index.html">登录或注册</a></p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="static/js/api.js"></script>
+  <script src="static/js/ui.js"></script>
+  <script src="static/js/guest.js"></script>
+</body>
+</html>

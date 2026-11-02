@@ -29,6 +29,8 @@ const ERROR_DICT = {
   "custom code already taken": "这个短码已经被占用，换一个试试",
   "link not found": "短链不存在或已过期",
   "expire_in too large": "有效期最长一年，请调小天数",
+  "too many requests": "操作太频繁，请等一分钟再试",
+  "guest quota exceeded": "今天的免登录额度已用完，明天再来；注册登录后不限量",
   "invalid parameters": "提交的内容不完整，请检查后重试",
   "username already exists": "这个用户名已经被注册",
   "invalid username or password": "用户名或密码不正确",
@@ -76,7 +78,7 @@ function demoSeed() {
     },
     {
       code: "blog",
-      url: "https://github.com/SuperApeA/sniplink/blob/main/README.md",
+      url: "https://en.wikipedia.org/wiki/URL_shortening",
       click_count: 207,
       enabled: true,
       created_at: new Date(now - 8 * day).toISOString(),
@@ -120,6 +122,7 @@ function demoJson(data, status = 200) {
 }
 
 async function demoRequest(path, options = {}) {
+  // TODO(domain): 演示返回的 short_url 使用 sniplink.app,正式部署后换成真实域名。
   const method = (options.method || "GET").toUpperCase();
   let body = null;
   if (options.body) {
@@ -147,6 +150,32 @@ async function demoRequest(path, options = {}) {
       return demoJson({ error: "username already exists" }, 409);
     }
     return demoJson({ message: "user created successfully" }, 201);
+  }
+
+  // POST /links/guest — 游客创建：固定 24 小时，随机码（demo 不模拟按 IP 限流与每日配额）
+  if (path === "/links/guest" && method === "POST") {
+    if (!body?.url) return demoJson({ error: "invalid request body" }, 400);
+    const now = new Date();
+    const code = Math.random().toString(36).slice(2, 6);
+    const expiresAt = new Date(now.getTime() + 24 * 3600 * 1000).toISOString();
+    demoStore.links.unshift({
+      code,
+      url: body.url,
+      click_count: 0,
+      enabled: true,
+      created_at: now.toISOString(),
+      expires_at: expiresAt
+    });
+    return demoJson(
+      {
+        code,
+        short_url: `https://sniplink.app/${code}`,
+        url: body.url,
+        enabled: true,
+        expires_at: expiresAt
+      },
+      201
+    );
   }
 
   if (path === "/links/my_links" && method === "GET") {

@@ -25,6 +25,8 @@ func mapErr(err error) (int, string) {
 		return http.StatusUnauthorized, "unauthorized"
 	case errors.Is(err, service.ErrPermissionDenied):
 		return http.StatusForbidden, "permission denied"
+	case errors.Is(err, service.ErrGuestQuotaExceeded):
+		return http.StatusTooManyRequests, "guest quota exceeded"
 
 	// 数据库相关错误
 	case errors.Is(err, service.ErrQueryDBFailed):

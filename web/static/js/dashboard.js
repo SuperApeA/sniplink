@@ -4,21 +4,6 @@
    创建表单
    -------------------------------------------------------------------------- */
 
-function normalizeUrlInput(value) {
-  if (!value) return "";
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)) return value;
-  return `https://${value}`;
-}
-
-function isValidHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.host);
-  } catch {
-    return false;
-  }
-}
-
 function showUrlHint(message) {
   document.getElementById("urlRow")?.classList.add("is-invalid");
   showHint("longUrlHint", message);
@@ -334,14 +319,14 @@ function initCreateForm() {
 
   if (DEMO && new URLSearchParams(window.location.search).has("demoResult")) {
     const sampleUrl =
-      "https://github.com/SuperApeA/sniplink/tree/main/internal/handler";
+      "https://bilibili.com/video/BV1GJ411x7h7?share_source=copy_web";
     urlInput.value = sampleUrl;
-    if (codeInput) codeInput.value = "7Kq2";
+    if (codeInput) codeInput.value = "snip";
     updateSnapPreview();
     showCreateResult(
       {
-        code: "7Kq2",
-        short_url: "https://sniplink.app/7Kq2",
+        code: "snip",
+        short_url: "https://sniplink.app/snip",
         url: sampleUrl,
         expires_at: new Date(Date.now() + 30 * 86400000).toISOString()
       },

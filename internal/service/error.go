@@ -13,6 +13,9 @@ var (
 	ErrUnauthorized     = errors.New("unauthorized")
 	ErrPermissionDenied = errors.New("permission denied")
 
+	// 游客相关错误
+	ErrGuestQuotaExceeded = errors.New("guest quota exceeded")
+
 	// 数据库相关错误
 	ErrQueryDBFailed = errors.New("internal error")
 

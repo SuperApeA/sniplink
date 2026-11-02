@@ -115,6 +115,21 @@ function isDisabled(link) {
   return link.enabled === false;
 }
 
+function normalizeUrlInput(value) {
+  if (!value) return "";
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)) return value;
+  return `https://${value}`;
+}
+
+function isValidHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.host);
+  } catch {
+    return false;
+  }
+}
+
 function expiryLabel(link) {
   if (!link.expires_at) return "永久有效";
   if (isExpired(link)) return `${formatDate(link.expires_at)}过期`;
@@ -140,10 +155,12 @@ function stripProtocol(value) {
 }
 
 function siteHost() {
+  // TODO(domain): 演示模式展示用 sniplink.app,正式部署后换成真实域名
   return DEMO ? "sniplink.app" : window.location.host;
 }
 
 function siteOrigin() {
+  // TODO(domain): 同 siteHost,演示域名待替换
   return DEMO ? "https://sniplink.app" : window.location.origin;
 }
 

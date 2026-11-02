@@ -153,6 +153,16 @@ curl -X POST http://localhost:8080/api/v1/links \
 -d '{"url": "https://go.dev"}'
 ```
 
+**4.4. 游客创建临时短链（免登录，无需 Token）**
+
+```bash
+curl -X POST http://localhost:8080/api/v1/links/guest \
+-H "Content-Type: application/json" \
+-d '{"url": "https://go.dev"}'
+```
+
+*说明：固定 24 小时有效期、随机短码、归属 `user_id=0`（不出现在任何用户的 `my_links` 中），到期自动失效。防滥用：按 IP 限流（每分钟 3 次）+ 每 IP 每日配额（默认 5 条，`configs/config.yaml` 的 `sniplink.guest_daily_limit` 可调）。页面入口：`/guest.html`。*
+
 **4.4. 测试跳转 (浏览器或 curl)：**
 访问 `http://localhost:8080/golang`，将返回 `302 Found` 并跳转至 `https://go.dev`。
 

@@ -59,14 +59,18 @@ func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB,
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb)
+	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, "test:idgen")
 	cfg := &config.Config{
+		Sniplink: config.SniplinkConfig{
+			GuestDailyLimit: 5,
+		},
 		Redis: config.RedisConfig{
 			CacheTTL:      time.Hour,
 			EmptyCacheTTL: time.Minute,
 		},
 	}
-	svc := NewLinkService(repo, linkCache, gen, cfg)
+	svc := NewLinkService(repo, linkCache, guestQuota, gen, cfg)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()
@@ -306,5 +310,86 @@ func TestSetEnabledNotFound(t *testing.T) {
 	// 这里只验证不会 panic、不会误报错误。
 	if err := svc.SetEnabled(context.Background(), "ghost", true); err != nil {
 		t.Fatalf("对不存在短码应返回 nil, 实际 %v", err)
+	}
+}
+
+// ---------- 游客创建测试 ----------
+
+func TestShortenGuest(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	link, err := svc.ShortenGuest(context.Background(), "https://go.dev", "1.1.1.1")
+	if err != nil {
+		t.Fatalf("ShortenGuest: %v", err)
+	}
+	if link.UserID != 0 {
+		t.Fatalf("游客链接 user_id 应为 0, 实际 %d", link.UserID)
+	}
+	if link.Code == "" {
+		t.Fatal("游客短码不应为空")
+	}
+	if link.ExpiresAt == nil {
+		t.Fatal("游客链接应有强制有效期")
+	}
+	// 有效期应约等于 24 小时(允许 1 分钟的执行误差)
+	remain := time.Until(*link.ExpiresAt)
+	if remain > 24*time.Hour || remain < 24*time.Hour-time.Minute {
+		t.Fatalf("有效期应约 24 小时, 实际 %v", remain)
+	}
+	if !link.Enabled {
+		t.Fatal("游客链接应默认启用")
+	}
+}
+
+func TestShortenGuestInvalidURL(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	if _, err := svc.ShortenGuest(context.Background(), "not-a-url", "1.1.1.1"); err != ErrInvalidURL {
+		t.Fatalf("期望 ErrInvalidURL, 实际 %v", err)
+	}
+}
+
+func TestShortenGuestDailyQuota(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	const ip = "9.9.9.9"
+	// 前 5 次(配置额度)正常创建
+	for i := 0; i < 5; i++ {
+		if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", ip); err != nil {
+			t.Fatalf("第 %d 次应成功: %v", i+1, err)
+		}
+	}
+	// 第 6 次超限
+	if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", ip); err != ErrGuestQuotaExceeded {
+		t.Fatalf("第 6 次期望 ErrGuestQuotaExceeded, 实际 %v", err)
+	}
+	// 被拒绝的尝试同样占用额度:之后持续拒绝
+	if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", ip); err != ErrGuestQuotaExceeded {
+		t.Fatalf("超限后应持续拒绝, 实际 %v", err)
+	}
+	// 其他 IP 额度独立,不受影响
+	if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", "8.8.8.8"); err != nil {
+		t.Fatalf("其他 IP 应独立计数: %v", err)
+	}
+}
+
+func TestShortenGuestQuotaFallback(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	// 模拟未配置(guest_daily_limit<=0):应回退到内置默认 5,而不是放开限制
+	svc.cfg.Sniplink.GuestDailyLimit = 0
+
+	const ip = "7.7.7.7"
+	for i := 0; i < 5; i++ {
+		if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", ip); err != nil {
+			t.Fatalf("回退额度内第 %d 次应成功: %v", i+1, err)
+		}
+	}
+	if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", ip); err != ErrGuestQuotaExceeded {
+		t.Fatalf("回退额度超限应拒绝, 实际 %v", err)
 	}
 }

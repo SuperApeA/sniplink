@@ -7,11 +7,12 @@ sniplink:
   read_header_timeout: "5s"
   rate_limit_rps: 800 # 每秒允许通过多少个请求
   rate_limit_burst: 1600 # 瞬间通过的最大请求峰值，建议设为rate_limit_rps的两倍
+  guest_daily_limit: 5 # 游客(免登录)每 IP 每日最多创建的短链条数
   # TODO: 这里开发环境用debug，部署环境改成release
   log_mod: "debug" # debug release test
 mysql:
   # 这里写本地开发用的默认 DSN，Docker 跑起来时会被环境变量强行覆盖掉
-  dsn: "root:root@tcp(127.0.0.1:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local"
+  dsn: "root:aaj-mysql-password@tcp(127.0.0.1:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local"
 redis:
   addr: "127.0.0.1:6379"
   password: ""
