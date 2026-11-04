@@ -82,6 +82,16 @@
           <svg class="select-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </div>
 
+        <div class="select-sort select-pages">
+          <select class="input" id="pageSizeSelect" aria-label="每页条数">
+            <option value="10">每页 10 条</option>
+            <option value="20">每页 20 条</option>
+            <option value="50">每页 50 条</option>
+            <option value="100">每页 100 条</option>
+          </select>
+          <svg class="select-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+
         <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新列表" title="刷新列表">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/></svg>
         </button>
@@ -96,6 +106,7 @@
           <span></span>
         </div>
         <div class="ledger-body" id="allLinks"></div>
+        <nav class="pagination" id="pagination" aria-label="分页" hidden></nav>
       </div>
 
       <div class="list-foot" id="listFoot"></div>

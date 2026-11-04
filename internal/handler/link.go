@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -261,15 +262,40 @@ func (h *LinkHandler) GetUserLinks(c *gin.Context) {
 	}
 	userID := userIDVal.(uint64)
 
-	links, err := h.svc.GetUserLinks(c.Request.Context(), userID)
+	// 分页/筛选/搜索/排序参数：非法值由 service 层统一钳制回落默认，接口保持宽容
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", strconv.Itoa(service.DefaultListPageSize)))
+
+	result, err := h.svc.GetUserLinksPage(c.Request.Context(), userID, service.ListParams{
+		Status:   c.Query("status"),
+		Search:   c.Query("search"),
+		Sort:     c.Query("sort"),
+		Page:     page,
+		PageSize: pageSize,
+	})
 	if err != nil {
 		status, msg := mapErr(err)
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"links": links,
-	})
+	c.JSON(http.StatusOK, result)
+}
+
+// GetOverview 用户的链接聚合概览：标签计数、总点击与"最受欢迎"榜。
+func (h *LinkHandler) GetOverview(c *gin.Context) {
+	userIDVal, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
+
+	overview, err := h.svc.GetUserOverview(c.Request.Context(), userIDVal.(uint64))
+	if err != nil {
+		status, msg := mapErr(err)
+		c.JSON(status, gin.H{"error": msg})
+		return
+	}
+	c.JSON(http.StatusOK, overview)
 }
 
 // HandleShort 作为 NoRoute 兜底处理短链跳转。

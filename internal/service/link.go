@@ -213,15 +213,100 @@ func (s *LinkService) Get(ctx context.Context, code string) (*model.Link, error)
 	return l, nil
 }
 
-func (s *LinkService) GetUserLinks(ctx context.Context, userID uint64) (*[]model.Link, error) {
-	links, err := s.repo.FindByUserID(ctx, userID)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrNotFound
-		}
-		return nil, err
+// ListParams 列表查询参数（来自 HTTP 请求，未钳制；service 层统一钳制）。
+type ListParams struct {
+	Status   string
+	Search   string
+	Sort     string
+	Page     int
+	PageSize int
+}
+
+// 列表分页的默认与上限值。
+const (
+	DefaultListPageSize = 10
+	MaxListPageSize     = 100
+)
+
+// ListResult 分页列表结果。JSON 结构即 my_links 接口的响应体。
+type ListResult struct {
+	Links      []model.Link       `json:"links"`
+	Counts     model.LinkOverview `json:"counts"`
+	Total      int64              `json:"total"`
+	Page       int                `json:"page"`
+	PageSize   int                `json:"page_size"`
+	TotalPages int64              `json:"total_pages"`
+}
+
+// clampListParams 钳制列表参数：页码 ≥1，页大小 1..100，非法 status/sort 回落默认。
+func clampListParams(p ListParams) ListParams {
+	if p.Page < 1 {
+		p.Page = 1
 	}
-	return links, nil
+	if p.PageSize < 1 {
+		p.PageSize = DefaultListPageSize
+	}
+	if p.PageSize > MaxListPageSize {
+		p.PageSize = MaxListPageSize
+	}
+	switch p.Status {
+	case "active", "disabled", "expired":
+	default:
+		p.Status = "all"
+	}
+	switch p.Sort {
+	case "clicks":
+	default:
+		p.Sort = "newest"
+	}
+	return p
+}
+
+// GetUserLinksPage 分页查询某用户的短链，附带标签计数。
+// status/search/sort 全部在数据库层完成，前端只渲染当前页——
+// 这样分页才是真分页，而不是"拉全量在前端切片"。
+func (s *LinkService) GetUserLinksPage(ctx context.Context, userID uint64, p ListParams) (ListResult, error) {
+	p = clampListParams(p)
+
+	links, total, err := s.repo.ListByUserPage(ctx, repository.LinkListQuery{
+		UserID:   userID,
+		Status:   p.Status,
+		Search:   p.Search,
+		Sort:     p.Sort,
+		Page:     p.Page,
+		PageSize: p.PageSize,
+	})
+	if err != nil {
+		return ListResult{}, err
+	}
+
+	overview, err := s.repo.OverviewByUser(ctx, userID)
+	if err != nil {
+		return ListResult{}, err
+	}
+
+	return ListResult{
+		Links:      links,
+		Counts:     overview,
+		Total:      total,
+		Page:       p.Page,
+		PageSize:   p.PageSize,
+		TotalPages: (total + int64(p.PageSize) - 1) / int64(p.PageSize),
+	}, nil
+}
+
+// GetUserOverview 用户的聚合概览（控制台统计与"最受欢迎"榜）。
+func (s *LinkService) GetUserOverview(ctx context.Context, userID uint64) (model.LinkOverview, error) {
+	overview, err := s.repo.OverviewByUser(ctx, userID)
+	if err != nil {
+		return model.LinkOverview{}, err
+	}
+	top, err := s.repo.TopByUser(ctx, userID, 3)
+	if err != nil {
+		return model.LinkOverview{}, err
+	}
+	overview.Top = top
+	return overview, nil
 }
 
 func (s *LinkService) Delete(ctx context.Context, code string) error {

@@ -172,7 +172,20 @@ curl -X PATCH http://localhost:8080/api/v1/links/<短码>/enabled \
 
 *禁用后跳转立即返回 404，可随时改回 `true` 恢复。*
 
-**4.5. 游客创建临时短链（免登录，无需 Token）**
+**4.5. 列表查询与聚合概览（服务端分页）**
+
+```bash
+# 分页列表：status=all|active|disabled|expired；search 匹配短码/目标链接；sort=newest|clicks
+curl "http://localhost:8080/api/v1/links/my_links?status=active&search=go&sort=clicks&page=1&page_size=10" \
+-H "Authorization: Bearer <你的Token>"
+
+# 聚合概览：标签计数 + 总点击 + 最受欢迎 TOP3
+curl http://localhost:8080/api/v1/links/overview -H "Authorization: Bearer <你的Token>"
+```
+
+*说明：筛选/搜索/排序/分页全部在数据库层完成。`my_links` 返回 `{links, counts, total, page, page_size, total_pages}`；`counts` 为标签页计数（`all/active/disabled/expired`，语义与前端标签一致：expired 与 disabled 可能重叠）；概览接口额外返回 `clicks` 与 `top`。`page_size` 上限 100。*
+
+**4.6. 游客创建临时短链（免登录，无需 Token）**
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/links/guest \
@@ -182,10 +195,10 @@ curl -X POST http://localhost:8080/api/v1/links/guest \
 
 *说明：固定 24 小时有效期、随机短码、归属 `user_id=0`（不出现在任何用户的 `my_links` 中），到期自动失效。防滥用：按 IP 限流（每分钟 3 次）+ 每 IP 每日配额（默认 5 条，`configs/config.yaml` 的 `sniplink.guest_daily_limit` 可调）。页面入口：`/guest.html`。*
 
-**4.6. 测试跳转 (浏览器或 curl)：**
+**4.7. 测试跳转 (浏览器或 curl)：**
 访问 `http://localhost:8080/golang`，将返回 `302 Found` 并跳转至 `https://go.dev`。
 
-**4.7. 接口测试示例**
+**4.8. 接口测试示例**
 
 ![短链创建与冲突检测](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![短链跳转测试](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")

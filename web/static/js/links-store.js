@@ -12,29 +12,46 @@ const linksState = {
    数据加载
    -------------------------------------------------------------------------- */
 
-async function loadMyLinks() {
-  try {
-    const response = await apiRequest("/links/my_links");
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "load failed");
-
-    linksState.links = Array.isArray(data.links) ? data.links : [];
-    linksState.loaded = true;
-    document.dispatchEvent(new CustomEvent(LINKS_UPDATED_EVENT));
-  } catch (error) {
-    if (error && error.status === 401) return;
-    document.dispatchEvent(new CustomEvent(LINKS_UPDATED_EVENT, { detail: { error: true } }));
-  }
+// fetchMyLinks 请求服务端分页列表。query 为已编码的查询串（可为空），
+// 服务端完成 status/search/sort 筛选排序后返回当前页 + 总数 + 标签计数。
+async function fetchMyLinks(query = "") {
+	const response = await apiRequest(`/links/my_links${query ? `?${query}` : ""}`);
+	const data = await response.json().catch(() => ({}));
+	if (!response.ok) {
+		const error = new Error(data.error || "load failed");
+		error.status = response.status;
+		throw error;
+	}
+	return data;
 }
 
-function totalClicks(links = linksState.links) {
-  return links.reduce((sum, link) => sum + (Number(link.click_count) || 0), 0);
+// fetchOverview 请求聚合概览：标签计数、总点击与"最受欢迎"榜。
+async function fetchOverview() {
+	const response = await apiRequest("/links/overview");
+	const data = await response.json().catch(() => ({}));
+	if (!response.ok) {
+		const error = new Error(data.error || "load failed");
+		error.status = response.status;
+		throw error;
+	}
+	return data;
 }
 
-function activeLinks(links = linksState.links) {
-  // "有效" = 未过期且未被禁用
-  return links.filter((link) => !isExpired(link) && !isDisabled(link));
+// 页面注册各自的加载器：链接库=分页列表，控制台=概览+最近短链。
+// links-store 的既有调用点（删除后重拉、错误态重试、手动刷新）统一走 loadMyLinks，
+// 无需感知页面差异。
+let linksLoader = null;
+
+function setLinksLoader(fn) {
+	linksLoader = fn;
 }
+
+function loadMyLinks() {
+	if (linksLoader) linksLoader();
+}
+
+// totalClicks / activeLinks 已随服务端分页下线：
+// 计数口径统一由 /links/overview 与 my_links 的 counts 聚合提供，本地不再全量计算。
 
 /* --------------------------------------------------------------------------
    行模板

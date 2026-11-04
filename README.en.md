@@ -174,7 +174,20 @@ curl -X PATCH http://localhost:8080/api/v1/links/<code>/enabled \
 ```
 *Disabled links return 404 on redirect immediately; set it back to `true` to restore at any time.*
 
-**4.5. Create a Guest Temporary Link (No Login, No Token)**
+**4.5. List Query & Aggregate Overview (Server-side Pagination)**
+
+```bash
+# Paged list: status=all|active|disabled|expired; search matches code/target URL; sort=newest|clicks
+curl "http://localhost:8080/api/v1/links/my_links?status=active&search=go&sort=clicks&page=1&page_size=10" \
+-H "Authorization: Bearer <Your-Token>"
+
+# Aggregate overview: tab counts + total clicks + TOP3 most popular
+curl http://localhost:8080/api/v1/links/overview -H "Authorization: Bearer <Your-Token>"
+```
+
+*Details: filtering, search, sorting and pagination are all done at the database layer. `my_links` returns `{links, counts, total, page, page_size, total_pages}`; `counts` holds the tab counters (`all/active/disabled/expired` — same semantics as the frontend tabs; expired may overlap with disabled); the overview endpoint additionally returns `clicks` and `top`. `page_size` is capped at 100.*
+
+**4.6. Create a Guest Temporary Link (No Login, No Token)**
 ```bash
 curl -X POST http://localhost:8080/api/v1/links/guest \
   -H "Content-Type: application/json" \
@@ -182,10 +195,10 @@ curl -X POST http://localhost:8080/api/v1/links/guest \
 ```
 *Details: fixed 24-hour validity, random code, owned by `user_id=0` (never appears in any user's `my_links`), auto-expiring. Anti-abuse: per-IP rate limiting (3/min) + per-IP daily quota (default 5, tunable via `sniplink.guest_daily_limit` in `configs/config.yaml`). Page entry: `/guest.html`.*
 
-**4.6. Test Redirect (Browser or curl):**
+**4.7. Test Redirect (Browser or curl):**
 Visit http://localhost:8080/golang, it will return 302 Found and redirect to https://go.dev.
 
-**4.7. API Test Screenshots**
+**4.8. API Test Screenshots**
 
 ![Short link creation & conflict detection](https://foruda.gitee.com/images/1792778841888796397/e7516498_7824773.png "image-20261023150610260.png")
 ![Short link redirect test](https://foruda.gitee.com/images/1792778876749411559/3d67d0a6_7824773.png "image-20261023150726460.png")

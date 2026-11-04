@@ -185,27 +185,48 @@ function showCreateResult(data, { scroll = true } = {}) {
    数据概览
    -------------------------------------------------------------------------- */
 
-function renderOverview() {
-  const all = linksState.links;
-  const active = activeLinks();
-  const total = totalClicks();
-  const average = all.length ? Math.round(total / all.length) : 0;
+// loadDashboardData 拉取控制台两块数据：聚合概览（含"最受欢迎"榜）与最近短链。
+// 创建/启停/删除后经 LINKS_UPDATED_EVENT 或 loader 回到这里重新拉取。
+async function loadDashboardData() {
+  try {
+    const [overview, recent] = await Promise.all([
+      fetchOverview(),
+      fetchMyLinks("page=1&page_size=5&sort=newest")
+    ]);
+    linksState.counts = overview; // {all, active, disabled, expired, clicks, top}
+    linksState.links = Array.isArray(recent.links) ? recent.links : [];
+    linksState.loaded = true;
+    renderOverview();
+    renderRecent();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    renderDashboardError();
+  }
+}
 
-  const clicks = document.getElementById("overviewClicks");
+function renderOverview() {
+  // 概览数字来自服务端聚合（/links/overview），不再由前端全量计算
+  const counts = linksState.counts || {};
+  const clicks = Number(counts.clicks) || 0;
+  const total = Number(counts.all) || 0;
+  const active = Number(counts.active) || 0;
+  const average = total ? Math.round(clicks / total) : 0;
+
+  const clicksEl = document.getElementById("overviewClicks");
   const totalEl = document.getElementById("ovTotal");
   const activeEl = document.getElementById("ovActive");
   const avgEl = document.getElementById("ovAvg");
-  if (clicks) clicks.textContent = formatNumber(total);
-  if (totalEl) totalEl.textContent = formatNumber(all.length);
-  if (activeEl) activeEl.textContent = formatNumber(active.length);
+  if (clicksEl) clicksEl.textContent = formatNumber(clicks);
+  if (totalEl) totalEl.textContent = formatNumber(total);
+  if (activeEl) activeEl.textContent = formatNumber(active);
   if (avgEl) avgEl.textContent = formatNumber(average);
 
   const container = document.getElementById("topLinks");
   if (!container) return;
 
-  const top = all
+  // "最受欢迎"榜由服务端排序返回（overview.top），不依赖当前页数据
+  const top = (counts.top || [])
     .filter((link) => (Number(link.click_count) || 0) > 0)
-    .sort((a, b) => (Number(b.click_count) || 0) - (Number(a.click_count) || 0))
     .slice(0, 3);
 
   if (!top.length) {
@@ -361,11 +382,12 @@ function initDashboardPage() {
       renderDashboardError();
       return;
     }
-    renderOverview();
-    renderRecent();
+    // 创建/启停/删除后重新拉取：概览数字与最近列表都以服务端为准
+    loadDashboardData();
   });
 
-  loadMyLinks();
+  setLinksLoader(loadDashboardData); // 删除/重试等 links-store 内部操作经此重拉
+  loadDashboardData();
 }
 
 document.addEventListener("DOMContentLoaded", () => {

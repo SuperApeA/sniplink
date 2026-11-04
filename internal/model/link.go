@@ -17,3 +17,17 @@ type Link struct {
 func (l *Link) IsExpired(now time.Time) bool {
 	return l.ExpiresAt != nil && now.After(*l.ExpiresAt)
 }
+
+// LinkOverview 用户的链接聚合概览：标签页计数与总点击。
+// 语义与前端标签页一致：active=启用且未过期；disabled=停用（无论是否过期）；
+// expired=已过期（无论是否启用）——expired 与 disabled 可能重叠。
+type LinkOverview struct {
+	AllCount      int64  `json:"all"`
+	ActiveCount   int64  `json:"active"`
+	DisabledCount int64  `json:"disabled"`
+	ExpiredCount  int64  `json:"expired"`
+	ClicksSum     int64  `json:"clicks"`
+	// Top 由 service 层单独查询填充（overview 接口专用），不映射任何 SQL 列。
+	// 必须显式 gorm:"-"：否则 GORM 把 []Link 当作缺外键的关联字段，Scan 直接报错。
+	Top []Link `json:"top,omitempty" gorm:"-"`
+}

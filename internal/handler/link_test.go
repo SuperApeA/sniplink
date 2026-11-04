@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -197,18 +198,89 @@ func TestGetUserLinksHandler(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	svc, _, db, cleanup := newTestService(t)
 	defer cleanup()
-	db.Create(&model.Link{Code: "a", UserID: 1})
-	db.Create(&model.Link{Code: "b", UserID: 1})
+	for i := 0; i < 15; i++ {
+		db.Create(&model.Link{Code: fmt.Sprintf("p%02d", i), URL: "https://x.com", UserID: 1})
+	}
 	h := NewLinkHandler(svc, &config.Config{})
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/links/my_links", nil)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/links/my_links?page=2&page_size=10", nil)
 	c.Set("user_id", uint64(1))
 	h.GetUserLinks(c)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("期望 200, 实际 %d", w.Code)
+	}
+
+	// 新响应结构：links 为当前页切片，total/total_pages 为筛选后总数
+	var resp struct {
+		Links      []model.Link `json:"links"`
+		Total      int64        `json:"total"`
+		Page       int          `json:"page"`
+		PageSize   int          `json:"page_size"`
+		TotalPages int64        `json:"total_pages"`
+		Counts     struct {
+			All    int64 `json:"all"`
+			Active int64 `json:"active"`
+		} `json:"counts"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("解析响应失败: %v", err)
+	}
+	if len(resp.Links) != 10 || resp.Total != 15 || resp.Page != 2 || resp.TotalPages != 2 {
+		t.Fatalf("分页不符: links=%d total=%d page=%d pages=%d", len(resp.Links), resp.Total, resp.Page, resp.TotalPages)
+	}
+	if resp.Counts.All != 15 {
+		t.Fatalf("标签计数不符: %+v", resp.Counts)
+	}
+
+	// 非法参数回落默认：page=0&size=9999 → page=1, size 钳到 100（clamp 由 service 层负责）
+	w2 := httptest.NewRecorder()
+	c2, _ := gin.CreateTestContext(w2)
+	c2.Request = httptest.NewRequest(http.MethodGet, "/api/v1/links/my_links?page=abc&page_size=9999", nil)
+	c2.Set("user_id", uint64(1))
+	h.GetUserLinks(c2)
+
+	var resp2 struct {
+		Page     int `json:"page"`
+		PageSize int `json:"page_size"`
+	}
+	if err := json.Unmarshal(w2.Body.Bytes(), &resp2); err != nil {
+		t.Fatalf("解析响应失败: %v", err)
+	}
+	if resp2.Page != 1 || resp2.PageSize != 100 {
+		t.Fatalf("非法参数应回落/钳制: page=%d size=%d", resp2.Page, resp2.PageSize)
+	}
+}
+
+func TestGetOverviewHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+	db.Create(&model.Link{Code: "aa", URL: "https://a.com", UserID: 1, ClickCount: 5, Enabled: true})
+	db.Create(&model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9, Enabled: false})
+	h := NewLinkHandler(svc, &config.Config{})
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/links/overview", nil)
+	c.Set("user_id", uint64(1))
+	h.GetOverview(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("期望 200, 实际 %d", w.Code)
+	}
+	var resp struct {
+		All    int64          `json:"all"`
+		Clicks int64          `json:"clicks"`
+		Top    []model.Link   `json:"top"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("解析响应失败: %v", err)
+	}
+	if resp.All != 2 || resp.Clicks != 14 || len(resp.Top) != 2 || resp.Top[0].ClickCount != 9 {
+		t.Fatalf("概览不符: %+v", resp)
 	}
 }
 

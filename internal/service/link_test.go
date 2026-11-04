@@ -224,18 +224,106 @@ func TestResolveExpired(t *testing.T) {
 	}
 }
 
-func TestGetUserLinks(t *testing.T) {
+func TestGetUserLinksPage(t *testing.T) {
 	svc, _, db, cleanup := newTestService(t)
 	defer cleanup()
-	db.Create(&model.Link{Code: "a", UserID: 1})
-	db.Create(&model.Link{Code: "b", UserID: 2})
 
-	links, err := svc.GetUserLinks(context.Background(), 1)
+	// 造混合数据：用户1 有 有效/停用/过期 三种状态 + 不同点击数
+	now := time.Now()
+	past := now.Add(-24 * time.Hour)
+	future := now.Add(24 * time.Hour)
+	db.Create(&model.Link{Code: "aa", URL: "https://a.com", UserID: 1, ClickCount: 5, Enabled: true, ExpiresAt: &future})
+	db.Create(&model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9, Enabled: false})
+	db.Create(&model.Link{Code: "cc", URL: "https://c.com", UserID: 1, ClickCount: 7, Enabled: true, ExpiresAt: &past})
+	db.Create(&model.Link{Code: "dd", URL: "https://d.com", UserID: 2})
+	ctx := context.Background()
+
+	// 1. 全量分页：3 条，第一页 2 条
+	res, err := svc.GetUserLinksPage(ctx, 1, ListParams{Page: 1, PageSize: 2})
 	if err != nil {
 		t.Fatalf("err %v", err)
 	}
-	if len(*links) != 1 {
-		t.Fatalf("用户 1 应只有 1 条短链, 实际 %d", len(*links))
+	if len(res.Links) != 2 || res.Total != 3 || res.TotalPages != 2 {
+		t.Fatalf("全量分页不符: links=%d total=%d pages=%d", len(res.Links), res.Total, res.TotalPages)
+	}
+	if res.Counts.AllCount != 3 || res.Counts.ActiveCount != 1 || res.Counts.DisabledCount != 1 || res.Counts.ExpiredCount != 1 {
+		t.Fatalf("标签计数不符: %+v", res.Counts)
+	}
+	// 默认 newest 排序：第一页应是 cc/cc? created_at 相同——用点击排序验证更可靠，这里验证排序键存在即可
+
+	// 2. 状态筛选
+	res, err = svc.GetUserLinksPage(ctx, 1, ListParams{Status: "disabled", Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if res.Total != 1 || len(res.Links) != 1 || res.Links[0].Code != "bb" {
+		t.Fatalf("disabled 筛选不符: total=%d %+v", res.Total, res.Links)
+	}
+
+	res, err = svc.GetUserLinksPage(ctx, 1, ListParams{Status: "expired", Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if res.Total != 1 || res.Links[0].Code != "cc" {
+		t.Fatalf("expired 筛选不符: total=%d", res.Total)
+	}
+
+	// 3. 搜索（匹配 code 子串）
+	res, err = svc.GetUserLinksPage(ctx, 1, ListParams{Search: "aa", Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if res.Total != 1 || res.Links[0].Code != "aa" {
+		t.Fatalf("搜索不符: total=%d", res.Total)
+	}
+
+	// 4. 点击排序
+	res, err = svc.GetUserLinksPage(ctx, 1, ListParams{Sort: "clicks", Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if len(res.Links) != 3 || res.Links[0].ClickCount != 9 || res.Links[1].ClickCount != 7 || res.Links[2].ClickCount != 5 {
+		t.Fatalf("clicks 排序不符: %+v", res.Links)
+	}
+
+	// 5. 参数钳制：page=0/size=999 → page=1, size=100（内含数据仍正确）
+	res, err = svc.GetUserLinksPage(ctx, 1, ListParams{Page: 0, PageSize: 999})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if res.Page != 1 || res.PageSize != 100 || res.TotalPages != 1 {
+		t.Fatalf("参数钳制不符: page=%d size=%d pages=%d", res.Page, res.PageSize, res.TotalPages)
+	}
+
+	// 6. 用户隔离：用户 2 只有 dd
+	res, err = svc.GetUserLinksPage(ctx, 2, ListParams{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if res.Total != 1 || res.Links[0].Code != "dd" {
+		t.Fatalf("用户隔离不符: total=%d", res.Total)
+	}
+}
+
+func TestGetUserOverview(t *testing.T) {
+	svc, _, db, cleanup := newTestService(t)
+	defer cleanup()
+
+	db.Create(&model.Link{Code: "aa", URL: "https://a.com", UserID: 1, ClickCount: 5, Enabled: true})
+	db.Create(&model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9, Enabled: false})
+
+	overview, err := svc.GetUserOverview(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("err %v", err)
+	}
+	if overview.AllCount != 2 || overview.ActiveCount != 1 || overview.DisabledCount != 1 {
+		t.Fatalf("概览计数不符: %+v", overview)
+	}
+	if overview.ClicksSum != 14 {
+		t.Fatalf("总点击不符: %d", overview.ClicksSum)
+	}
+	if len(overview.Top) != 2 || overview.Top[0].ClickCount != 9 {
+		t.Fatalf("Top 榜不符: %+v", overview.Top)
 	}
 }
 

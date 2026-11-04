@@ -177,8 +177,64 @@ async function demoRequest(path, options = {}) {
     );
   }
 
-  if (path === "/links/my_links" && method === "GET") {
-    return demoJson({ links: demoStore.links });
+  // GET /links/my_links?status&search&sort&page&page_size — 服务端分页语义：
+  // 筛选/搜索/排序在"库"里完成，返回当前页切片 + 总数 + 标签计数
+  if (path.startsWith("/links/my_links") && method === "GET") {
+    const query = new URLSearchParams(path.split("?")[1] || "");
+    const status = query.get("status") || "all";
+    const search = (query.get("search") || "").trim().toLowerCase();
+    const sort = query.get("sort") || "newest";
+    const page = Math.max(1, parseInt(query.get("page"), 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(query.get("page_size"), 10) || 10));
+    const now = Date.now();
+
+    let list = demoStore.links.slice();
+    if (status === "active") list = list.filter((l) => l.enabled && (!l.expires_at || new Date(l.expires_at).getTime() > now));
+    if (status === "disabled") list = list.filter((l) => !l.enabled);
+    if (status === "expired") list = list.filter((l) => l.expires_at && new Date(l.expires_at).getTime() <= now);
+    if (search) {
+      list = list.filter(
+        (l) => l.code.toLowerCase().includes(search) || l.url.toLowerCase().includes(search)
+      );
+    }
+    if (sort === "clicks") list.sort((a, b) => (b.click_count || 0) - (a.click_count || 0));
+    else list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    const total = list.length;
+    const start = (page - 1) * pageSize;
+    const counts = {
+      all: demoStore.links.length,
+      active: demoStore.links.filter((l) => l.enabled && (!l.expires_at || new Date(l.expires_at).getTime() > now)).length,
+      disabled: demoStore.links.filter((l) => !l.enabled).length,
+      expired: demoStore.links.filter((l) => l.expires_at && new Date(l.expires_at).getTime() <= now).length
+    };
+
+    return demoJson({
+      links: list.slice(start, start + pageSize),
+      counts,
+      total,
+      page,
+      page_size: pageSize,
+      total_pages: Math.floor((total + pageSize - 1) / pageSize)
+    });
+  }
+
+  // GET /links/overview — 聚合概览：标签计数、总点击、最受欢迎 TOP3
+  if (path === "/links/overview" && method === "GET") {
+    const now = Date.now();
+    const links = demoStore.links;
+    const top = links
+      .filter((l) => (l.click_count || 0) > 0)
+      .sort((a, b) => (b.click_count || 0) - (a.click_count || 0))
+      .slice(0, 3);
+    return demoJson({
+      all: links.length,
+      active: links.filter((l) => l.enabled && (!l.expires_at || new Date(l.expires_at).getTime() > now)).length,
+      disabled: links.filter((l) => !l.enabled).length,
+      expired: links.filter((l) => l.expires_at && new Date(l.expires_at).getTime() <= now).length,
+      clicks: links.reduce((sum, l) => sum + (l.click_count || 0), 0),
+      top
+    });
   }
 
   if (path === "/links" && method === "POST") {

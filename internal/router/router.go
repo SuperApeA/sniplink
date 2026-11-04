@@ -53,6 +53,7 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		protected.PATCH("/links/:code/enabled", linkHandle.SetLinkEnabled)
 		protected.DELETE("/links/:code", linkHandle.DeleteLink)
 		protected.GET("/links/my_links", linkHandle.GetUserLinks)
+		protected.GET("/links/overview", linkHandle.GetOverview)
 	}
 
 	// 4.兜底路由：短链跳转，所有未匹配的 GET 请求按短码处理
