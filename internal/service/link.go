@@ -39,6 +39,7 @@ type LinkService struct {
 	cache *cache.LinkCache
 	quota *cache.GuestQuota
 	gen   *idgen.Generator
+	codec *shortcode.Codec
 	cfg   *config.Config
 
 	stats  chan string
@@ -46,12 +47,13 @@ type LinkService struct {
 	wg     sync.WaitGroup
 }
 
-func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, cfg *config.Config) *LinkService {
+func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, codec *shortcode.Codec, cfg *config.Config) *LinkService {
 	s := &LinkService{
 		repo:   repo,
 		cache:  c,
 		quota:  quota,
 		gen:    gen,
+		codec:  codec,
 		cfg:    cfg,
 		stats:  make(chan string, 4096),
 		stopCh: make(chan struct{}),
@@ -88,19 +90,23 @@ func (s *LinkService) Shorten(ctx context.Context, rawURL, customCode string, tt
 		return link, nil
 	}
 
-	// 自动生成:Redis 发号 + Base62,DB 唯一索引兜底重试
+	// 自动生成:Redis 发号 + Sqids 混淆,DB 唯一索引兜底重试
 	return s.createWithGeneratedCode(ctx, link)
 }
 
-// createWithGeneratedCode 用发号器生成随机短码并落库,唯一索引冲突时重试(最多 5 次)。
-// 供登录用户的自动发号与游客创建两条路径复用。
+// createWithGeneratedCode 用发号器生成自增 ID,经 Sqids 混淆成短码后落库,
+// DB 唯一索引兜底重试(最多 5 次)。供登录用户的自动发号与游客创建两条路径复用。
 func (s *LinkService) createWithGeneratedCode(ctx context.Context, link *model.Link) (*model.Link, error) {
 	for i := 0; i < 5; i++ {
 		id, err := s.gen.Next(ctx)
 		if err != nil {
 			return nil, err
 		}
-		link.Code = shortcode.Encode(id)
+		code, err := s.codec.Encode(id)
+		if err != nil {
+			return nil, err
+		}
+		link.Code = code
 		link.ID = 0
 		if err := s.repo.Create(ctx, link); err == nil {
 			return link, nil

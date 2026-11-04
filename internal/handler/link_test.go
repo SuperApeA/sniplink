@@ -2,7 +2,6 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -21,12 +20,15 @@ import (
 	"sniplink/internal/model"
 	"sniplink/internal/repository"
 	"sniplink/internal/service"
+	"sniplink/internal/shortcode"
 )
 
 // newTestDB 用内存 SQLite 构造测试数据（与 service 测试同款），避免依赖真实 MySQL。
 func newTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{})
+	// TranslateError: true 让驱动把唯一约束冲突翻译成 gorm.ErrDuplicatedKey，
+	// 与生产 main.go 配置保持一致，service 层的 ErrCodeTaken 映射才能生效。
+	db, err := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -38,6 +40,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		code VARCHAR(16) NOT NULL UNIQUE,
 		url VARCHAR(2048) NOT NULL,
 		click_count BIGINT NOT NULL DEFAULT 0,
+		enabled BOOLEAN NOT NULL DEFAULT 1,
 		expires_at DATETIME,
 		user_id BIGINT NOT NULL,
 		created_at DATETIME NOT NULL,
@@ -61,9 +64,20 @@ func newTestService(t *testing.T) (*service.LinkService, *repository.LinkRepo, *
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb)
+	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, "test:idgen")
-	cfg := &config.Config{Redis: config.RedisConfig{CacheTTL: time.Hour, EmptyCacheTTL: time.Minute}}
-	svc := service.NewLinkService(repo, linkCache, gen, cfg)
+	cfg := &config.Config{
+		Sniplink: config.SniplinkConfig{
+			ShortcodeAlphabet:  "qoBZD9v5zupji2YWX1aSOEb6QCNrmw8kfnGAtTgUJ0RI3PeV7lKhsyLx4MHFdc",
+			ShortcodeMinLength: 6,
+		},
+		Redis: config.RedisConfig{CacheTTL: time.Hour, EmptyCacheTTL: time.Minute},
+	}
+	codec, err := shortcode.NewCodec(cfg.Sniplink.ShortcodeAlphabet, cfg.Sniplink.ShortcodeMinLength)
+	if err != nil {
+		t.Fatalf("NewCodec: %v", err)
+	}
+	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()

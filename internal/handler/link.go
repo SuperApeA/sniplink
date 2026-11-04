@@ -246,7 +246,10 @@ func (h *LinkHandler) DeleteLink(c *gin.Context) {
 		c.JSON(status, gin.H{"error": msg})
 		return
 	}
-	c.Status(http.StatusNoContent)
+	// 204 无响应体，c.Status 只登记状态码、不触发 WriteHeaderNow，
+	// 用 AbortWithStatus 立即落盘（gin 在 handler 链结束后才统一 flush，
+	// 单测直接调用 handler 方法时不会经过那一层）。
+	c.AbortWithStatus(http.StatusNoContent)
 }
 
 func (h *LinkHandler) GetUserLinks(c *gin.Context) {

@@ -15,6 +15,7 @@ import (
 	"sniplink/internal/idgen"
 	"sniplink/internal/model"
 	"sniplink/internal/repository"
+	"sniplink/internal/shortcode"
 )
 
 // newTestDB 用内存 SQLite 构造测试数据，避免依赖真实 MySQL。
@@ -22,7 +23,9 @@ import (
 // 只要列名与 model 字段的 snake_case 默认映射保持一致，运行时 CRUD 即可正常工作。
 func newTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{})
+	// TranslateError: true 让驱动把唯一约束冲突翻译成 gorm.ErrDuplicatedKey，
+	// 与生产 main.go 配置保持一致，Shorten 的 ErrCodeTaken 映射才能生效。
+	db, err := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -63,14 +66,20 @@ func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB,
 	gen := idgen.New(rdb, "test:idgen")
 	cfg := &config.Config{
 		Sniplink: config.SniplinkConfig{
-			GuestDailyLimit: 5,
+			GuestDailyLimit:    5,
+			ShortcodeAlphabet:  "qoBZD9v5zupji2YWX1aSOEb6QCNrmw8kfnGAtTgUJ0RI3PeV7lKhsyLx4MHFdc",
+			ShortcodeMinLength: 6,
 		},
 		Redis: config.RedisConfig{
 			CacheTTL:      time.Hour,
 			EmptyCacheTTL: time.Minute,
 		},
 	}
-	svc := NewLinkService(repo, linkCache, guestQuota, gen, cfg)
+	codec, err := shortcode.NewCodec(cfg.Sniplink.ShortcodeAlphabet, cfg.Sniplink.ShortcodeMinLength)
+	if err != nil {
+		t.Fatalf("NewCodec: %v", err)
+	}
+	svc := NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()

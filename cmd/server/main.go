@@ -23,6 +23,7 @@ import (
 	"sniplink/internal/repository"
 	"sniplink/internal/router"
 	"sniplink/internal/service"
+	"sniplink/internal/shortcode"
 )
 
 func main() {
@@ -38,7 +39,8 @@ func main() {
 	linkCache := cache.NewLinkCache(rdb)
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, cfg.Redis.IdgenKey)
-	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, cfg)
+	codec := shortcode.MustNewCodec(cfg.Sniplink.ShortcodeAlphabet, cfg.Sniplink.ShortcodeMinLength)
+	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	defer svc.Close() // 确保异步统计的 worker 能安全退出
 
 	// 4.1初始化并配置 Gin 引擎
