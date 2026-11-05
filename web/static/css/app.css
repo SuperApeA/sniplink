@@ -1908,7 +1908,7 @@ body {
 
 .link-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
+  grid-template-columns: 260px minmax(0, 1fr) 92px 158px 96px;
   align-items: center;
   gap: 18px;
   padding: 15px 24px;
@@ -2095,7 +2095,7 @@ body {
 
 .ledger-head {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
+  grid-template-columns: 260px minmax(0, 1fr) 92px 158px 96px;
   gap: 18px;
   padding: 12px 24px;
   background: var(--surface-2);
@@ -2374,7 +2374,7 @@ body {
 
 .skeleton-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1.9fr) 92px 158px 96px;
+  grid-template-columns: 260px minmax(0, 1fr) 92px 158px 96px;
   gap: 18px;
   align-items: center;
   padding: 20px 24px;
