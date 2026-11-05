@@ -102,7 +102,13 @@ function renderLibraryError() {
 // loadLibraryPage 按当前搜索/筛选/排序/页码请求服务端数据并渲染。
 // 筛选、搜索、排序全部在数据库层完成——分页才是真分页。
 // 所有会改变结果集的交互（搜索/筛选/排序/翻页/删除）最终都汇聚到这里。
+// 请求序号守卫：慢请求晚返回时不允许覆盖新请求的结果。
+// 场景：输入 ab（请求1在途）→ 改成 abc（请求2）→ 若请求1后到，列表会显示
+// ab 的结果而搜索框是 abc。序号比对让过期响应直接丢弃。
+let librarySeq = 0;
+
 async function loadLibraryPage() {
+	const seq = ++librarySeq;
 	const params = new URLSearchParams({
 		status: libraryState.filter,
 		sort: libraryState.sort,
@@ -114,6 +120,7 @@ async function loadLibraryPage() {
 
 	try {
 		const data = await fetchMyLinks(params.toString());
+		if (seq !== librarySeq) return; // 过期响应：已有更新的请求，丢弃本次结果
 		linksState.links = Array.isArray(data.links) ? data.links : [];
 		linksState.counts = data.counts || { all: 0, active: 0, disabled: 0, expired: 0 };
 		linksState.total = data.total || 0;
@@ -123,6 +130,7 @@ async function loadLibraryPage() {
 		renderLibrary();
 	} catch (error) {
 		if (error && error.status === 401) return;
+		if (seq !== librarySeq) return; // 过期请求的错误同样不覆盖新状态
 		renderLibraryError();
 	}
 }
