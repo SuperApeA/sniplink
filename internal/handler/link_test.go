@@ -67,16 +67,10 @@ func newTestService(t *testing.T) (*service.LinkService, *repository.LinkRepo, *
 	linkCache := cache.NewLinkCache(rdb)
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, "test:idgen")
+	codec := shortcode.NewCodec()
 	cfg := &config.Config{
-		Sniplink: config.SniplinkConfig{
-			ShortcodeAlphabet:  "qoBZD9v5zupji2YWX1aSOEb6QCNrmw8kfnGAtTgUJ0RI3PeV7lKhsyLx4MHFdc",
-			ShortcodeMinLength: 6,
-		},
-		Redis: config.RedisConfig{CacheTTL: time.Hour, EmptyCacheTTL: time.Minute},
-	}
-	codec, err := shortcode.NewCodec(cfg.Sniplink.ShortcodeAlphabet, cfg.Sniplink.ShortcodeMinLength)
-	if err != nil {
-		t.Fatalf("NewCodec: %v", err)
+		Sniplink: config.SniplinkConfig{},
+		Redis:    config.RedisConfig{CacheTTL: time.Hour, EmptyCacheTTL: time.Minute},
 	}
 	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	cleanup := func() {

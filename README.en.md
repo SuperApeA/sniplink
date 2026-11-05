@@ -16,7 +16,7 @@ A high-concurrency URL shortener service written in Go.
 
 ## Features
 
-- **Short code generation**: Redis `INCR` for ID issuance + Sqids obfuscated encoding (secret shuffled alphabet — codes are unpredictable and unenumerable), with a DB unique index as a safety net — inherently collision-free.
+- **Short code generation**: Redis `INCR` for ID issuance + Sqids obfuscated encoding (alphabet randomly shuffled at every startup — codes are unpredictable and unenumerable), with a DB unique index as a safety net — inherently collision-free.
 - **Redirect caching**: Cache-Aside pattern with null-value caching to prevent cache penetration.
 - **Visit statistics**: In-memory aggregation with scheduled batch flush to the DB — avoids database writes on every redirect, keeping the main path fast.
 - **Engineering quality**: Graceful shutdown, health checks, dynamic rate limiting, fully config-driven.
@@ -32,7 +32,7 @@ A high-concurrency URL shortener service written in Go.
 
 | Challenge | Solution |
 | :--- | :--- |
-| **Short code generation** | Redis `INCR` ID generator + Sqids obfuscated encoding (secret shuffled alphabet), no collision-retry pressure and unenumerable |
+| **Short code generation** | Redis `INCR` ID generator + Sqids obfuscated encoding (alphabet randomly shuffled at startup), no collision-retry pressure and unenumerable |
 | **Cache penetration** | Null-value caching (60s TTL) + DB unique index as a fallback |
 | **Redirect status code** | **302** temporary redirect for accurate click statistics; switch to 301 if you want maximum performance |
 | **Visit statistics** | In-memory channel-based batch aggregation, flushed to MySQL periodically, avoiding row-lock contention |
@@ -219,8 +219,6 @@ Common tunables (under the `sniplink:` section of `configs/config.yaml`, all ove
 | `link_default_ttl` | Default validity when creating a link without specifying one | `720h` (30 days) |
 | `rate_limit_rps` / `rate_limit_burst` | Global rate limit for the API route group | 800 / 1600 |
 | `guest_daily_limit` | Max guest-created links per IP per day (falls back to built-in 5 when ≤0) | 5 |
-| `shortcode_alphabet` | Shuffled 62-char Base62 alphabet for code obfuscation — treat as a secret (empty falls back to default, weak protection) | empty |
-| `shortcode_min_length` | Minimum code length (<6 falls back to 6, keeping the enumeration space large) | 6 |
 
 
 ## Performance Benchmark

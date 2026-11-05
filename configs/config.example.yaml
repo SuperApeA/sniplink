@@ -7,8 +7,6 @@ sniplink:
   rate_limit_rps: 800                 # 令牌桶限流：每秒允许通过请求数
   rate_limit_burst: 1600              # 令牌桶突发容量，建议为 rate_limit_rps 的两倍
   guest_daily_limit: 5                # 游客(免登录)每 IP 每日最多创建的短链条数
-  shortcode_alphabet: "qoBZD9v5zupji2YWX1aSOEb6QCNrmw8kfnGAtTgUJ0RI3PeV7lKhsyLx4MHFdc"  # 短码乱序字母表：62 字符 Base62 全排列，等同密钥必须保密；留空用默认字母表（弱保护，启动告警）
-  shortcode_min_length: 6             # 短码最小长度，<6 自动回退 6
   log_mod: "debug"                    # 日志模式：debug | release | test
 
 mysql:

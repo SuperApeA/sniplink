@@ -1,12 +1,14 @@
 // Package shortcode 把发号器产生的自增 ID 混淆成不可预测的短码。
-// 编解码基于 Sqids（github.com/sqids/sqids-go）：同一 ID 永远映射到同一短码，
-// 相邻 ID 的短码彼此无关；映射的"密钥"是乱序字母表（configs 的 shortcode_alphabet）。
+// 编解码基于 Sqids（github.com/sqids/sqids-go）：字母表在每次启动时从 Base62
+// 字符集随机洗牌生成——同进程内同一 ID 永远映射到同一短码；重启后映射改变，
+// 但短码作为不透明字符串存储，历史链接照常跳转，新短码与历史码的碰撞由
+// DB 唯一索引兜底。公开算法 + 每次启动随机的字母表 = 短码不可预测、
+// 不可离线推算、不可枚举，且不存在"字母表泄露"的攻击面（它根本不持久化）。
 package shortcode
 
 import (
 	"fmt"
-	"log"
-	"strings"
+	"math/rand"
 
 	"github.com/sqids/sqids-go"
 )
@@ -18,82 +20,40 @@ const base62Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 // 更短的码会让"全量枚举探测"变得可行。
 const DefaultMinLength = 6
 
-// Codec 短码编解码器。封装 Sqids 的多数组 API，本业务只编解码单个 ID。
+// Codec 短码编解码器。
 type Codec struct {
 	sq *sqids.Sqids
 }
 
-// NewCodec 创建编解码器。
-//   - alphabet 为空：退回 Sqids 默认字母表。短码仍然乱序，但映射可被知道算法的
-//     人离线推算，生产环境务必配置乱序字母表（调用方应输出告警）。
-//   - alphabet 非空：必须是 62 字符的 Base62 全排列（保证短码字符集合法、
-//     编码空间不缩水），否则返回错误，调用方应视作致命配置错误。
-//   - minLength < 6：回退 DefaultMinLength。
-func NewCodec(alphabet string, minLength uint8) (*Codec, error) {
-	if minLength < DefaultMinLength {
-		minLength = DefaultMinLength
-	}
+// NewCodec 创建编解码器：字母表每次启动从 Base62 字符集随机洗牌，
+// 映射关系只存在于本进程内存中——不落盘、不入配置，没有可泄露的密钥面。
+// 随机化保证相邻 ID 的短码彼此无关；Sqids 的确定性保证同进程内同一 ID
+// 永远得到同一短码。
+func NewCodec() *Codec {
+	runes := []rune(base62Chars)
+	rand.Shuffle(len(runes), func(i, j int) { runes[i], runes[j] = runes[j], runes[i] })
 
-	opts := sqids.Options{MinLength: minLength}
-	if alphabet != "" {
-		if err := validateAlphabet(alphabet); err != nil {
-			return nil, err
-		}
-		opts.Alphabet = alphabet
-	}
-
-	sq, err := sqids.New(opts)
+	sq, err := sqids.New(sqids.Options{
+		Alphabet:  string(runes),
+		MinLength: DefaultMinLength,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("初始化 Sqids: %w", err)
+		// 按构造不可能发生：字母表恒为 62 个唯一 Base62 字符。
+		// 保留 panic 作为防御性兜底——构造失败等于编解码器不可用，启动即失败最安全。
+		panic(fmt.Sprintf("shortcode: 初始化 Sqids 失败: %v", err))
 	}
-	return &Codec{sq: sq}, nil
+	return &Codec{sq: sq}
 }
 
-// validateAlphabet 校验字母表是 Base62 全排列：长度 62、无重复、字符集合法。
-// 长度缩水会让短码空间随之缩水，字符集越界会让短码撞上自定义短码的校验规则。
-func validateAlphabet(alphabet string) error {
-	if len(alphabet) != len(base62Chars) {
-		return fmt.Errorf("乱序字母表必须为 %d 个字符的 Base62 全排列，当前 %d 个字符", len(base62Chars), len(alphabet))
-	}
-	seen := make(map[byte]bool, len(alphabet))
-	for i := 0; i < len(alphabet); i++ {
-		c := alphabet[i]
-		if strings.IndexByte(base62Chars, c) < 0 {
-			return fmt.Errorf("乱序字母表含非法字符 %q", c)
-		}
-		if seen[c] {
-			return fmt.Errorf("乱序字母表含重复字符 %q", c)
-		}
-		seen[c] = true
-	}
-	return nil
-}
-
-// MustNewCodec 同 NewCodec，但在字母表配置非法时 panic——遵循 Must* 惯例，
-// 仅适用于启动期的一次性构造（进程直接快速失败，带完整堆栈）。
-// 字母表留空时回退 Sqids 默认字母表并输出告警：默认配置的映射可被任何人用
-// 公开库离线逐条复现（官方文档即印有固定输出示例），等于没有枚举防护。
-func MustNewCodec(alphabet string, minLength uint8) *Codec {
-	codec, err := NewCodec(alphabet, minLength)
-	if err != nil {
-		panic(fmt.Sprintf("shortcode: %v", err))
-	}
-	if alphabet == "" {
-		log.Println("⚠️  未配置 sniplink.shortcode_alphabet：默认字母表是公开算法，" +
-			"任何人可用公开库离线复现全部短码映射（等于没有枚举防护），生产环境务必配置乱序字母表")
-	}
-	return codec
-}
-
-// Encode 把自增 ID 混淆成短码。确定性：同一 ID 永远得到同一短码，
-// 重复执行不会漂移，历史链接不受字母表变更影响（库里存的是码字符串）。
+// Encode 把自增 ID 混淆成短码。同进程内确定性：同一 ID 永远得到同一短码。
 func (c *Codec) Encode(n uint64) (string, error) {
 	return c.sq.Encode([]uint64{n})
 }
 
 // Decode 短码还原为 ID，仅供排查使用（跳转链路不依赖它，跳转直接查缓存/库）。
-// 注意 Sqids 官方提示：多个 ID 可能解出同一串（非规范编码）——本业务把短码
-// 当作不透明字符串存储与匹配，不受此影响；这里取首元素。
+// 注意两点：1) Sqids 存在非规范编码（多个 ID 可解出同一串），本业务把短码
+// 当作不透明字符串存储与匹配，不受影响；2) 字母表每次启动随机，历史短码
+// 无法用当前字母表实例反解——需要反查时以短码查库即可。
 func (c *Codec) Decode(s string) (uint64, error) {
 	numbers := c.sq.Decode(s)
 	if len(numbers) == 0 {

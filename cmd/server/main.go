@@ -39,7 +39,7 @@ func main() {
 	linkCache := cache.NewLinkCache(rdb)
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb, cfg.Redis.IdgenKey)
-	codec := shortcode.MustNewCodec(cfg.Sniplink.ShortcodeAlphabet, cfg.Sniplink.ShortcodeMinLength)
+	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
 	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	defer svc.Close() // 确保异步统计的 worker 能安全退出
 
