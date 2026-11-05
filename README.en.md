@@ -85,7 +85,19 @@ bash scripts/setup_go_env.sh
 
 ### 2. Start Dependencies & Run the Service
 
+**Deployment prerequisites — both `.env` and `configs/config.yaml` are required; neither is optional.**
+
+```bash
+cp .env.example .env                                 # fill in MYSQL_PASSWORD and JWT_SECRET
+cp configs/config.example.yaml configs/config.yaml   # fill in the DB password inside the DSN, etc.
 ```
+
+| File | Purpose | Consumed by |
+| :--- | :--- | :--- |
+| `.env` | Secrets: `MYSQL_PASSWORD`, `JWT_SECRET` (never commit to the repo) | `docker-compose.yml` reads it via `env_file` and composes `MYSQL_DSN` / `SNIPLINK_JWT_SECRET`; `make run` also loads it before starting |
+| `configs/config.yaml` | Main config: listen address, rate limits, default TTL, logging | Hard-required by Viper at startup — **the process exits if it is missing**; `COPY configs` bakes it into the Docker image, and sensitive values are overridden by environment variables at runtime |
+
+```make
 make docker-up  # start MySQL and Redis containers
 make migrate    # initialize/upgrade the schema (replays scripts/migrate.sql, idempotent)
 make run        # start the sniplink service (requires go run)

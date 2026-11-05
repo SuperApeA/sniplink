@@ -84,7 +84,19 @@ bash scripts/setup_go_env.sh
 
 ### 2. 启动依赖与运行服务
 
+**部署前置：必须准备 `.env` 与 `configs/config.yaml`，二者缺一不可。**
+
+```bash
+cp .env.example .env                                 # 填写 MYSQL_PASSWORD 与 JWT_SECRET
+cp configs/config.example.yaml configs/config.yaml   # 填写 DSN 中的数据库密码等
 ```
+
+| 文件 | 作用 | 谁在消费 |
+| :--- | :--- | :--- |
+| `.env` | 敏感凭证：`MYSQL_PASSWORD`、`JWT_SECRET`（勿提交仓库） | `docker-compose.yml` 经 `env_file` 读取并拼接 `MYSQL_DSN`、`SNIPLINK_JWT_SECRET`；`make run` 启动前也会先加载 |
+| `configs/config.yaml` | 主配置：监听地址、限流、默认有效期、日志等 | Viper 启动时硬性读取，**缺失进程直接退出**；Docker 构建时 `COPY configs` 打入镜像，运行时敏感项经环境变量覆盖 |
+
+```make
 make docker-up  # 启动 MySQL 和 Redis 容器
 make migrate    # 初始化/升级表结构（重放 scripts/migrate.sql，幂等安全）
 make run        # 启动 sniplink 服务 (依赖 go run)
