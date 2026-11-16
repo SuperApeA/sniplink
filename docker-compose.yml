@@ -45,6 +45,7 @@ services:
     networks:
       - sniplink
     healthcheck:
+      # 使用SELECT 1可以保证业务可用，"mysqladmin ping"只能保证mysql活着但不能保证业务可用
       test: ["CMD-SHELL", "mysql -h 127.0.0.1 --port=3306 -u root -p$${MYSQL_ROOT_PASSWORD} -e 'SELECT 1'"]
       interval: 5s
       timeout: 3s
@@ -55,8 +56,9 @@ services:
   redis:
     image: redis:7-alpine
     container_name: sniplink-redis
-    # 开启 AOF 持久化，防止发号器数据丢失
-    command: ["redis-server", "--appendonly", "yes", "--no-appendfsync-on-rewrite", "yes"] # 防止 AOF 后台重写时阻塞 Redis 主线程
+    # 开启 AOF 持久化，防止发号器数据丢失，appendfsync同步策略默认为 everysec（每秒一次），RDB快照默认开启
+    # -no-appendfsync-on-rewrite 防止 AOF 后台重写时阻塞 Redis 主线程
+    command: ["redis-server", "--appendonly", "yes", "--no-appendfsync-on-rewrite", "yes"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
