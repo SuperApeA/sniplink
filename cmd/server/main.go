@@ -40,12 +40,14 @@ func main() {
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
-	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
-	defer svc.Close() // 确保异步统计的 worker 能安全退出
+	linkSvc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
+	userRepo := repository.NewUserRepo(db)
+	authSvc := service.NewAuthService(userRepo)
+	defer linkSvc.Close() // 确保异步统计的 worker 能安全退出
 
 	// 4.1初始化并配置 Gin 引擎
-	linkHandle := handler.NewLinkHandler(svc, cfg)
-	userHandler := handler.NewAuthHandler(db, cfg)
+	userHandler := handler.NewAuthHandler(authSvc, cfg)
+	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
 	ginRouter := router.Setup(cfg, linkHandle, userHandler)
 
 	// 4.2 构造 HTTP Server
