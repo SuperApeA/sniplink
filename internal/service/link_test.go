@@ -63,7 +63,7 @@ func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB,
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb)
 	guestQuota := cache.NewGuestQuota(rdb)
-	gen := idgen.New(rdb, "test:idgen")
+	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec()
 	cfg := &config.Config{
 		Sniplink: config.SniplinkConfig{
@@ -95,10 +95,10 @@ func TestNormalizeURL(t *testing.T) {
 	}{
 		{"https://go.dev", false},
 		{"http://example.com/path?q=1", false},
-		{"http://localhost:8080/x", false},       // localhost 允许
-		{"https://192.168.1.1/x", false},         // IP 允许
-		{"https://abc", true},                    // 单标签主机名，公网不可访问
-		{"https://abc.def", false},               // 两个标签视为合法域名
+		{"http://localhost:8080/x", false}, // localhost 允许
+		{"https://192.168.1.1/x", false},   // IP 允许
+		{"https://abc", true},              // 单标签主机名，公网不可访问
+		{"https://abc.def", false},         // 两个标签视为合法域名
 		{"", true},
 		{"ftp://x.com", true}, // 非法 scheme
 		{"go.dev", true},      // 无 scheme

@@ -7,6 +7,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+const guestQuotaCachePrefix = "sniplink:guest:quota:" // 游客配额缓存键名
+
 // GuestQuota 游客创建短链的每日配额计数器。
 // 按"IP + 自然日"在 Redis 里原子自增,当日额度用完即由 service 层拒绝;
 // key 自带过期时间,隔天自动作废,不需要任何清理任务。
@@ -16,7 +18,7 @@ type GuestQuota struct {
 }
 
 func NewGuestQuota(rdb *redis.Client) *GuestQuota {
-	return &GuestQuota{rdb: rdb, prefix: "sl:guest:quota:"}
+	return &GuestQuota{rdb: rdb, prefix: guestQuotaCachePrefix}
 }
 
 // IncrToday 将该 IP 当日的创建计数原子 +1,返回自增后的值。

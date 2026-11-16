@@ -49,7 +49,6 @@ type RedisConfig struct {
 	Password      string        `mapstructure:"password"`
 	DB            int           `mapstructure:"db"`
 	PingTimeout   time.Duration `mapstructure:"ping_timeout"`
-	IdgenKey      string        `mapstructure:"idgen_key"`
 	CacheTTL      time.Duration `mapstructure:"cache_ttl"`
 	EmptyCacheTTL time.Duration `mapstructure:"empty_cache_ttl"`
 

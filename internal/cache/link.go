@@ -8,7 +8,10 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const emptyMark = "\x00" // 空值标记,防止缓存穿透
+const (
+	linkCachePrefix = "sniplink:link:" // 短链缓存键名
+	emptyMark       = "\x00"           // 空值标记,防止缓存穿透}
+)
 
 type LinkCache struct {
 	rdb    *redis.Client
@@ -16,7 +19,7 @@ type LinkCache struct {
 }
 
 func NewLinkCache(rdb *redis.Client) *LinkCache {
-	return &LinkCache{rdb: rdb, prefix: "sl:link:"}
+	return &LinkCache{rdb: rdb, prefix: linkCachePrefix}
 }
 
 func (c *LinkCache) key(code string) string { return c.prefix + code }

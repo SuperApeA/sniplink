@@ -23,6 +23,5 @@ redis:
   write_timeout: "3s"                # 写超时
   pool_timeout: "4s"                 # 连接池满时等待超时
   ping_timeout: "5s"
-  idgen_key: "sniplink:idgen"        # Redis 发号器 key
   cache_ttl: "1h"                    # 短链缓存 TTL
   empty_cache_ttl: "60s"             # 空值缓存 TTL（防穿透）

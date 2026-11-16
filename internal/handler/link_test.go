@@ -66,7 +66,7 @@ func newTestService(t *testing.T) (*service.LinkService, *repository.LinkRepo, *
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb)
 	guestQuota := cache.NewGuestQuota(rdb)
-	gen := idgen.New(rdb, "test:idgen")
+	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec()
 	cfg := &config.Config{
 		Sniplink: config.SniplinkConfig{},
@@ -266,9 +266,9 @@ func TestGetOverviewHandler(t *testing.T) {
 		t.Fatalf("期望 200, 实际 %d", w.Code)
 	}
 	var resp struct {
-		All    int64          `json:"all"`
-		Clicks int64          `json:"clicks"`
-		Top    []model.Link   `json:"top"`
+		All    int64        `json:"all"`
+		Clicks int64        `json:"clicks"`
+		Top    []model.Link `json:"top"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("解析响应失败: %v", err)
