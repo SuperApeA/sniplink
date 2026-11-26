@@ -22,17 +22,16 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o sniplink ./cmd/server
 # ==========================================
 FROM alpine:latest
 
-# 替换 Alpine 软件源为阿里云镜像，并安装依赖
-RUN sed -i 's/https:\/\/dl-cdn.alpinelinux.org/http:\/\/dl-cdn.alpinelinux.org/g' /etc/apk/repositories && \
+# 1. 替换国内镜像源、安装依赖并清理缓存一步完成
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories && \
     apk --no-cache add ca-certificates tzdata gettext
 
-# 安装 CA 证书、时区数据
-RUN apk --no-cache add ca-certificates tzdata
+# 2. 设置时区
 ENV TZ=Asia/Shanghai
 
 WORKDIR /app/sniplink
 
-# 拷贝二进制文件、配置文件和前端资源
+# 3. 拷贝构建产物、配置与前端资源
 COPY --from=builder /app/sniplink /app/sniplink/sniplink
 COPY configs /app/sniplink/configs
 COPY web /app/sniplink/web
