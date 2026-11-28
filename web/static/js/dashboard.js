@@ -119,7 +119,7 @@ async function handleCreate(event) {
     if (!response.ok) {
       const errorCode = data.error || "";
       const message = translateError(errorCode);
-      if (errorCode.includes("url")) {
+      if (errorCode.includes("url") || errorCode.includes("forbidden target")) {
         showUrlHint(message);
       } else if (errorCode.includes("custom") || errorCode === "code is reserved") {
         showCodeHint(message);

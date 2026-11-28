@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -416,7 +417,65 @@ func normalizeURL(raw string) (string, error) {
 	if host != "localhost" && !strings.Contains(host, ".") && !strings.Contains(host, ":") {
 		return "", ErrInvalidURL
 	}
+	// 拒绝指向内网/保留地址的目标：短链会隐藏真实目的地，若允许指向私网 IP
+	// 或特殊后缀域名，就成了打访客局域网设备（路由器后台等）的跳板。
+	// 已知边界（不在此层覆盖）：解析到内网的公网域名与 DNS rebinding——
+	// 创建时做 DNS 解析有 TOCTOU，且服务端解析视角≠访客浏览器视角；
+	// 严防需在跳转层（302 前）判定，代价是主路径引入 DNS 依赖，暂缓。
+	if isForbiddenHost(host) {
+		return "", ErrForbiddenTarget
+	}
 	return u.String(), nil
+}
+
+// isForbiddenHost 判定 host 是否为不允许作为短链目标的内网/保留地址。
+// 只做字符串层判定（不发起 DNS 解析），覆盖三类：
+//  1. IP 字面量中的回环/私网/链路本地/未指定/CGNAT——IPv4-mapped（::ffff:a.b.c.d）
+//     先 To4 归一化再判定；net.ParseIP 本身会拒绝带前导零的写法
+//  2. 纯数字 host——浏览器会按十进制 IP 解析（如 http://3232235777 = 192.168.1.1），
+//     而 net.ParseIP 不认这种形式，必须显式拦截
+//  3. 特殊解析后缀 .local/.internal/.lan/.home/.corp
+//
+// 显式放行：localhost——本地调试建测试短链是合理用途，不属于攻击面。
+func isForbiddenHost(host string) bool {
+	lower := strings.ToLower(host)
+	for _, suffix := range []string{".local", ".internal", ".lan", ".home", ".corp"} {
+		if strings.HasSuffix(lower, suffix) {
+			return true
+		}
+	}
+
+	// 纯数字 host：浏览器按十进制 IP 解析的混淆形式（如 3232235777）
+	if isNumericHost(host) {
+		return true
+	}
+
+	// IPv6 字面量带端口时 Hostname() 已剥掉 []，ParseIP 可直接解析
+	if ip := net.ParseIP(host); ip != nil {
+		if ipv4 := ip.To4(); ipv4 != nil {
+			// CGNAT 100.64.0.0/10：IsPrivate() 不覆盖此段，需单独判定
+			if ipv4[0] == 100 && ipv4[1] >= 64 && ipv4[1] <= 127 {
+				return true
+			}
+			ip = ipv4
+		}
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+			ip.IsUnspecified() || ip.IsLinkLocalMulticast()
+	}
+	return false
+}
+
+// isNumericHost 判断 host 是否为纯数字（十进制 IP 混淆形式）。
+func isNumericHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	for i := 0; i < len(host); i++ {
+		if host[i] < '0' || host[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 func validCustomCode(code string) error {

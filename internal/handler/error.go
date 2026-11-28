@@ -13,6 +13,8 @@ func mapErr(err error) (int, string) {
 	// Link 相关错误映射
 	case errors.Is(err, service.ErrInvalidURL):
 		return http.StatusBadRequest, "invalid url, must be http/https"
+	case errors.Is(err, service.ErrForbiddenTarget):
+		return http.StatusBadRequest, "forbidden target address"
 	case errors.Is(err, service.ErrInvalidCode):
 		return http.StatusBadRequest, "invalid custom_code, must match [0-9A-Za-z_-]{1,16}"
 	case errors.Is(err, service.ErrReservedCode):

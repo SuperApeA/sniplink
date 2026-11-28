@@ -22,6 +22,7 @@ const RESERVED_CODES = [
 // 后端错误 → 人话。键名必须与 internal/handler/error.go 逐一对应。
 const ERROR_DICT = {
   "invalid url, must be http/https": "链接格式不正确，请输入有效的网址（如 https://example.com）",
+  "forbidden target address": "目标地址不允许：不能指向内网或保留地址",
   "invalid url": "链接格式不正确，请输入有效的网址（如 https://example.com）",
   "invalid custom_code, must match [0-9A-Za-z_-]{1,16}": "自定义短码限 1–16 位字母、数字、下划线或短横线",
   "invalid custom code": "自定义短码格式不正确",

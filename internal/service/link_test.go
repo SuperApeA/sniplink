@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -95,14 +96,31 @@ func TestNormalizeURL(t *testing.T) {
 	}{
 		{"https://go.dev", false},
 		{"http://example.com/path?q=1", false},
-		{"http://localhost:8080/x", false}, // localhost 允许
-		{"https://192.168.1.1/x", false},   // IP 允许
+		{"http://localhost:8080/x", false}, // localhost 允许（本地调试）
 		{"https://abc", true},              // 单标签主机名，公网不可访问
 		{"https://abc.def", false},         // 两个标签视为合法域名
 		{"", true},
 		{"ftp://x.com", true}, // 非法 scheme
 		{"go.dev", true},      // 无 scheme
 		{"https://", true},    // 无 host
+
+		// ---- 危险目标拦截（防短链成为打访客内网的跳板）----
+		{"https://192.168.1.1/admin", true},                  // RFC1918 私网
+		{"http://10.0.0.5/x", true},                          // 私网 A 段
+		{"http://172.16.0.1/x", true},                        // 私网 B 段
+		{"http://127.0.0.1:6379/x", true},                    // 回环
+		{"http://169.254.169.254/latest/meta-data", true},    // 链路本地（云厂商 metadata）
+		{"http://0.0.0.0/x", true},                           // 未指定地址
+		{"http://100.64.1.1/x", true},                        // CGNAT
+		{"http://[::1]/x", true},                             // IPv6 回环
+		{"http://[::ffff:192.168.1.1]/x", true},              // IPv4-mapped 私网
+		{"http://3232235777/x", true},                        // 十进制 IP 混淆（=192.168.1.1）
+		{"https://printer.local/x", true},                    // 特殊后缀
+		{"https://svc.internal/x", true},                     // 特殊后缀
+		{"https://nas.lan/x", true},                          // 特殊后缀
+		// 已知边界：域名型目标（127.0.0.1.nip.io 解析到回环）字符串层放行——
+		// 创建时不做 DNS 解析（TOCTOU + 双方视角不一致），严防需跳转层判定
+		{"https://127.0.0.1.nip.io/x", false},
 	}
 	for _, c := range cases {
 		_, err := normalizeURL(c.in)
@@ -444,6 +462,26 @@ func TestShortenGuestInvalidURL(t *testing.T) {
 
 	if _, err := svc.ShortenGuest(context.Background(), "not-a-url", "1.1.1.1"); err != ErrInvalidURL {
 		t.Fatalf("期望 ErrInvalidURL, 实际 %v", err)
+	}
+}
+
+func TestShortenGuestForbiddenTarget(t *testing.T) {
+	svc, _, _, cleanup := newTestService(t)
+	defer cleanup()
+
+	// 私网目标：游客路径同样拦截，且不消耗每日配额（校验失败在配额扣减之前）
+	if _, err := svc.ShortenGuest(context.Background(), "http://192.168.1.1/admin", "1.1.1.1"); !errors.Is(err, ErrForbiddenTarget) {
+		t.Fatalf("私网目标应返回 ErrForbiddenTarget, 实际 %v", err)
+	}
+
+	// 登录用户路径同样拦截
+	if _, err := svc.Shorten(ctx, "http://[::ffff:10.0.0.1]/x", "", time.Hour, 1); !errors.Is(err, ErrForbiddenTarget) {
+		t.Fatalf("登录用户私网目标应返回 ErrForbiddenTarget, 实际 %v", err)
+	}
+
+	// 配额未被消耗：同 IP 仍可正常创建
+	if _, err := svc.ShortenGuest(context.Background(), "https://go.dev", "1.1.1.1"); err != nil {
+		t.Fatalf("拦截不应消耗配额, 实际 %v", err)
 	}
 }
 

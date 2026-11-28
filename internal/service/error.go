@@ -6,6 +6,7 @@ var (
 	// Link 相关错误
 	ErrNotFound         = errors.New("short link not found")
 	ErrInvalidURL       = errors.New("invalid url")
+	ErrForbiddenTarget  = errors.New("forbidden target address")
 	ErrInvalidCode      = errors.New("invalid custom code")
 	ErrReservedCode     = errors.New("reserved code")
 	ErrCodeTaken        = errors.New("custom code already taken")

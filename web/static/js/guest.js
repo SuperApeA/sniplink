@@ -37,7 +37,7 @@ async function handleGuestCreate(event) {
 
     if (!response.ok) {
       const errorCode = data.error || "";
-      if (errorCode.includes("url")) {
+      if (errorCode.includes("url") || errorCode.includes("forbidden target")) {
         setUrlInvalid(translateError(errorCode));
       } else {
         showToast(translateError(errorCode), "error");
