@@ -34,7 +34,7 @@ echo -e "${YELLOW}-> 正在生成 systemd 服务文件...${NC}"
 cat > "$SERVICE_FILE" <<EOF
 [Unit]
 Description=sniplink High-Concurrency URL Shortener
-Documentation=https://sniplink.de5.net
+Documentation=
 After=network.target docker.service
 Requires=docker.service
 

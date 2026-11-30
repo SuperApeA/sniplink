@@ -21,3 +21,4 @@ echo "Installing build-essential (make, gcc, g++)..."
 sudo apt install -y build-essential -y
 
 echo "Environment setup complete! Run 'go version' to verify."
+go version
