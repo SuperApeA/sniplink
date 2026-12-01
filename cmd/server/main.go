@@ -43,10 +43,18 @@ func main() {
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
 
-	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
-	authSvc := service.NewAuthService(userRepo)
+	// 邮箱验证码：发信器可由配置缺省关闭（SMTP 未配置时 mailReady=false，注册不可用但服务照常启动），
+	// 验证码存储始终可用（不依赖 SMTP，便于日后改为"账号已有邮箱时只校验不发信"）。
+	mailer, mailReady := handler.MailerFromConfig(cfg)
+	if !mailReady {
+		log.Println("smtp not configured: email verification code is disabled")
+	}
+	emailCodes := cache.NewEmailCodeStore(rdb, 10*time.Minute, 60*time.Second, 10)
 
-	userHandler := handler.NewAuthHandler(authSvc, cfg)
+	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
+	authSvc := service.NewAuthService(userRepo, emailCodes, mailer)
+
+	userHandler := handler.NewAuthHandler(authSvc, cfg, mailReady)
 	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
 	ginRouter := router.Setup(cfg, linkHandle, userHandler)
 

@@ -34,6 +34,13 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		api.POST("/register", userHandler.Register)
 		api.POST("/login", userHandler.Login)
 
+		// 邮箱验证码。发信是最容易被滥用的环节，因此叠加两层防护：
+		// 本层按 IP 令牌桶（每 IP 每分钟 3 次，突发 3）挡住脚本批量刷；
+		// 缓存层再做单邮箱 60 秒冷却 + 每日上限（见 cache.EmailCodeStore）。
+		api.POST("/auth/email/code",
+			middleware.PerIPRateLimit(3.0/60.0, 3, 4096),
+			userHandler.SendEmailCode)
+
 		// 3.2 游客创建短链:无需登录。防滥用两层——
 		//     本层的按 IP 令牌桶防"短时突发"(每 IP 每分钟 3 次,突发 3);
 		//     service 层的每日配额防"总量摊平"(每 IP 每日 N 条,见 guest_daily_limit 配置)。

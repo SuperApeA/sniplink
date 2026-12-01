@@ -27,8 +27,20 @@ VALUES ('snip', 'https://bilibili.com/video/BV1GJ411x7h7?share_source=copy_web',
 CREATE TABLE IF NOT EXISTS `user` (
     `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `username` varchar(50) NOT NULL COMMENT '用户名',
+    `email` varchar(255) DEFAULT NULL COMMENT '邮箱，可为空（存量用户无邮箱）',
+    `email_verified_at` datetime(3) DEFAULT NULL COMMENT '邮箱完成验证的时间，NULL 表示未验证',
     `password_hash` varchar(255) NOT NULL COMMENT '密码哈希',
     `created_at` datetime(3) DEFAULT NULL COMMENT '创建时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `idx_users_username` (`username`)
+    UNIQUE KEY `idx_users_username` (`username`),
+    UNIQUE KEY `uk_user_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户表';
+
+-- 存量表升级（2026-12 新增邮箱注册；MySQL 不支持 ADD COLUMN IF NOT EXISTS，重复执行会报重复列/重复索引，忽略即可）：
+-- 执行顺序不可颠倒：先加列，再加唯一索引。
+-- email 必须允许 NULL：存量用户没有邮箱，NOT NULL 会导致加列直接失败；
+-- 而 MySQL 唯一索引允许多个 NULL，所以存量行不会互相冲突。
+-- ALTER TABLE `user`
+--     ADD COLUMN `email` varchar(255) DEFAULT NULL COMMENT '邮箱，可为空（存量用户无邮箱）',
+--     ADD COLUMN `email_verified_at` datetime(3) DEFAULT NULL COMMENT '邮箱完成验证的时间，NULL 表示未验证',
+--     ADD UNIQUE KEY `uk_user_email` (`email`);

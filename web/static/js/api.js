@@ -35,6 +35,13 @@ const ERROR_DICT = {
   "invalid parameters": "提交的内容不完整，请检查后重试",
   "username already exists": "这个用户名已经被注册",
   "invalid username or password": "用户名或密码不正确",
+  "invalid email": "邮箱格式不正确",
+  "email already exists": "这个邮箱已经被注册",
+  "invalid or expired email code": "验证码不正确或已过期，请重新获取",
+  "please wait before requesting another code": "发送太频繁，请稍后再试",
+  "email code daily limit reached": "今天的验证码次数已用完，请明天再试",
+  "email service not configured": "邮件服务暂未开启，请联系管理员",
+  "failed to send email": "验证码发送失败，请稍后重试",
   "unauthorized": "登录已过期，请重新登录",
   "permission denied": "你没有权限操作这条短链",
   "failed to generate token": "登录凭证生成失败，请稍后再试",
@@ -134,20 +141,53 @@ async function demoRequest(path, options = {}) {
   }
 
   if (path === "/login" && method === "POST") {
-    if (!body?.username || !body?.password) {
+    // 支持 username 或 identifier 两种字段名（后端两者都收）。
+    const identifier = body?.identifier || body?.username;
+    if (!identifier || !body?.password) {
       return demoJson({ error: "invalid parameters" }, 400);
     }
     // 演示错误路径：密码输 "wrong" 模拟凭证错误，便于评审错误提示。
     if (body.password === "wrong") {
       return demoJson({ error: "invalid username or password" }, 401);
     }
-    return demoJson({ message: "login successful", token: "demo-token" });
+    // 邮箱形态的登录返回邮箱前缀作为展示名，用户名形态原样返回。
+    const username = String(identifier).includes("@")
+      ? String(identifier).split("@")[0]
+      : String(identifier);
+    return demoJson({ message: "login successful", token: "demo-token", username });
+  }
+
+  // POST /auth/email/code — 演示模式只校验格式并记录"已发码"，
+  // 验证码固定为 123456，方便在不启动后端时也能走完注册流程。
+  if (path === "/auth/email/code" && method === "POST") {
+    const email = String(body?.email || "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return demoJson({ error: "invalid email" }, 400);
+    }
+    if (email === "taken@example.com") {
+      return demoJson({ error: "email already exists" }, 409);
+    }
+    demoStore.pendingEmail = email;
+    return demoJson({ message: "verification code sent" });
   }
 
   if (path === "/register" && method === "POST") {
     // 演示错误路径：用户名输 "taken" 模拟重名冲突。
     if (body?.username === "taken") {
       return demoJson({ error: "username already exists" }, 409);
+    }
+    if (body?.username && String(body.username).includes("@")) {
+      return demoJson({ error: "invalid parameters" }, 400);
+    }
+    if (body?.email === "taken@example.com") {
+      return demoJson({ error: "email already exists" }, 409);
+    }
+    if (!body?.email) {
+      return demoJson({ error: "invalid parameters" }, 400);
+    }
+    // 演示模式接受任意 6 位数字，便于评审；真实校验在服务端。
+    if (!/^\d{6}$/.test(String(body?.code || ""))) {
+      return demoJson({ error: "invalid or expired email code" }, 400);
     }
     return demoJson({ message: "user created successfully" }, 201);
   }
@@ -324,7 +364,10 @@ async function apiRequest(path, options = {}) {
 
   const response = await fetch(API_BASE + path, Object.assign({ headers }, options));
 
-  const isAuthEndpoint = path === "/login" || path === "/register";
+  // 发码接口的 401/429 都是业务语义（不是会话过期），必须原样交给表单处理；
+  // 否则会被下面的"会话过期→跳登录页"逻辑误伤。
+  const isAuthEndpoint =
+    path === "/login" || path === "/register" || path === "/auth/email/code";
   if (response.status === 401 && !isAuthEndpoint) {
     clearAuth();
     if (document.body.dataset.page !== "auth") {

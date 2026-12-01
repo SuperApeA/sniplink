@@ -1329,6 +1329,34 @@ body {
   gap: 16px;
 }
 
+/* 验证码行：输入框占满剩余宽度，按钮固定宽度不换行 */
+.code-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.code-row .input {
+  flex: 1;
+  min-width: 0;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-code-btn {
+  flex: none;
+  /* 用 min-width 而非固定宽度：倒计时文案（"60 秒后重发"）比"发送验证码"长，
+     固定宽度在大字号下会被裁切或换行。 */
+  min-width: 104px;
+  white-space: nowrap;
+}
+
+/* 倒计时中的按钮：视觉上区分"不可点"，但不影响布局宽度 */
+.auth-code-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .auth-switch {
   margin: 18px 0 0;
   font-size: 13.5px;
