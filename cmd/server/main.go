@@ -34,22 +34,23 @@ func main() {
 	db := initMySQL(cfg)
 	rdb := initRedis(cfg)
 
-	// 3. 组装依赖
-	repo := repository.NewLinkRepo(db)
-	linkCache := cache.NewLinkCache(rdb)
+	// 3. 组装依赖。按依赖方向分层：仓储 → 缓存/发号 → 领域服务 → HTTP 处理器
+	linkRepo := repository.NewLinkRepo(db)
+	userRepo := repository.NewUserRepo(db)
+
+	linkCache := cache.NewLinkCache(rdb, cfg.Redis.CacheTTL, cfg.Redis.EmptyCacheTTL)
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
-	linkSvc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
-	userRepo := repository.NewUserRepo(db)
+
+	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec, cfg.Sniplink.GuestDailyLimit)
 	authSvc := service.NewAuthService(userRepo)
 
-	// 4.1初始化并配置 Gin 引擎
 	userHandler := handler.NewAuthHandler(authSvc, cfg)
 	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
 	ginRouter := router.Setup(cfg, linkHandle, userHandler)
 
-	// 4.2 构造 HTTP Server
+	// 4. 构造 HTTP Server
 	srv := &http.Server{
 		Addr:              cfg.Sniplink.Addr,
 		Handler:           ginRouter,

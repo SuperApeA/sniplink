@@ -14,7 +14,6 @@ import (
 	"gorm.io/gorm"
 
 	"sniplink/internal/cache"
-	"sniplink/internal/config"
 	"sniplink/internal/idgen"
 	"sniplink/internal/model"
 	"sniplink/internal/repository"
@@ -41,23 +40,29 @@ type LinkService struct {
 	quota *cache.GuestQuota
 	gen   *idgen.Generator
 	codec *shortcode.Codec
-	cfg   *config.Config
+	// guestDailyLimit 游客每 IP 每日创建上限，<=0 时在 ShortenGuest 里回退内置默认值。
+	guestDailyLimit int
 
 	stats  chan string
 	stopCh chan struct{}
 	wg     sync.WaitGroup
 }
 
-func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, codec *shortcode.Codec, cfg *config.Config) *LinkService {
+// NewLinkService 构造短链服务。
+//
+// 第六个参数刻意只收游客配额，而不是整个 *config.Config：
+// 服务层不该持有 MySQL DSN、JWT 密钥这类它用不到、也不该有能力读到的东西。
+// 缓存 TTL 同理已下沉到 cache.LinkCache 的构造参数里。
+func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, codec *shortcode.Codec, guestDailyLimit int) *LinkService {
 	s := &LinkService{
-		repo:   repo,
-		cache:  c,
-		quota:  quota,
-		gen:    gen,
-		codec:  codec,
-		cfg:    cfg,
-		stats:  make(chan string, 4096),
-		stopCh: make(chan struct{}),
+		repo:            repo,
+		cache:           c,
+		quota:           quota,
+		gen:             gen,
+		codec:           codec,
+		guestDailyLimit: guestDailyLimit,
+		stats:           make(chan string, 4096),
+		stopCh:          make(chan struct{}),
 	}
 	s.wg.Add(1)
 	go s.statsWorker()
@@ -139,7 +144,7 @@ func (s *LinkService) ShortenGuest(ctx context.Context, rawURL, clientIP string)
 		return nil, err
 	}
 
-	limit := s.cfg.Sniplink.GuestDailyLimit
+	limit := s.guestDailyLimit
 	if limit <= 0 {
 		limit = guestDailyQuotaFallback
 	}
@@ -172,7 +177,7 @@ func (s *LinkService) Resolve(ctx context.Context, code string) (string, error) 
 	link, err := s.repo.FindByCode(ctx, code)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			_ = s.cache.SetNotFound(ctx, code, s.cfg.Redis.EmptyCacheTTL)
+			_ = s.cache.SetNotFound(ctx, code)
 			return "", ErrNotFound
 		}
 		return "", err
@@ -182,22 +187,17 @@ func (s *LinkService) Resolve(ctx context.Context, code string) (string, error) 
 	if !link.Enabled {
 		// 已禁用:按"不存在"处理,并写入空值缓存挡住后续穿透。
 		// SetEnabled 在重新启用时会清掉这个标记,跳转立即恢复。
-		_ = s.cache.SetNotFound(ctx, code, s.cfg.Redis.EmptyCacheTTL)
+		_ = s.cache.SetNotFound(ctx, code)
 		return "", ErrNotFound
 	}
 	if link.IsExpired(now) {
-		_ = s.cache.SetNotFound(ctx, code, s.cfg.Redis.EmptyCacheTTL)
+		_ = s.cache.SetNotFound(ctx, code)
 		return "", ErrNotFound
 	}
 
-	// 3. 回填缓存(过期时间早于缓存 TTL 时按剩余时间设置)
-	ttl := s.cfg.Redis.CacheTTL
-	if link.ExpiresAt != nil {
-		if remain := link.ExpiresAt.Sub(now); remain < ttl {
-			ttl = remain
-		}
-	}
-	_ = s.cache.Set(ctx, code, link.URL, ttl)
+	// 3. 回填缓存。这里只表达"链接什么时候过期"，缓存存多久由 LinkCache 决定
+	//    （它内部取默认 TTL 与剩余有效期中较小者）。
+	_ = s.cache.Set(ctx, code, link.URL, link.ExpiresAt)
 
 	s.recordClick(code)
 	return link.URL, nil

@@ -64,15 +64,11 @@ func newTestService(t *testing.T) (*service.LinkService, *repository.LinkRepo, *
 		t.Fatalf("miniredis 启动失败: %v", err)
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	linkCache := cache.NewLinkCache(rdb)
+	linkCache := cache.NewLinkCache(rdb, time.Hour, time.Minute)
 	guestQuota := cache.NewGuestQuota(rdb)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec()
-	cfg := &config.Config{
-		Sniplink: config.SniplinkConfig{},
-		Redis:    config.RedisConfig{CacheTTL: time.Hour, EmptyCacheTTL: time.Minute},
-	}
-	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
+	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, 5)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()
