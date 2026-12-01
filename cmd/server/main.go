@@ -58,7 +58,7 @@ func main() {
 	}
 
 	// 5. 后台启动监听
-	go runServer(srv, cfg.Sniplink.Addr)
+	go runServer(srv)
 
 	// 6. 阻塞等待退出信号，并执行优雅关闭
 	gracefulShutdown(srv, linkSvc, db, rdb)
@@ -105,8 +105,8 @@ func initRedis(cfg *config.Config) *redis.Client {
 }
 
 // runServer 在独立协程中启动 HTTP 服务
-func runServer(srv *http.Server, addr string) {
-	log.Printf("sniplink server listening on %s", addr)
+func runServer(srv *http.Server) {
+	log.Printf("sniplink server listening on %s", srv.Addr)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("listen: %v", err)
 	}
@@ -125,10 +125,13 @@ func gracefulShutdown(srv *http.Server, linkSvc *service.LinkService, db *gorm.D
 	defer shutdownCancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			log.Println("wait shutdown timeout, close forced")
-		}
 		log.Printf("shutdown error: %v", err)
+		if errors.Is(err, context.DeadlineExceeded) {
+			log.Println("shutdown timeout, forcing close")
+		}
+		// Shutdown 只负责"等"：超时或出错时仍有连接活着，这里强制断开。
+		// 正常关闭走不到这里——err == nil 意味着所有连接已自行结束。
+		_ = srv.Close()
 	}
 
 	// 2. 停止业务后台任务。LinkService 的统计 worker 退出前会把缓冲的点击刷进数据库，
