@@ -65,10 +65,10 @@ func newTestService(t *testing.T) (*service.LinkService, *repository.LinkRepo, *
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb, time.Hour, time.Minute)
-	guestQuota := cache.NewGuestQuota(rdb)
+	guestQuota := cache.NewGuestQuota(rdb, 5)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec()
-	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, 5)
+	svc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()

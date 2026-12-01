@@ -40,8 +40,6 @@ type LinkService struct {
 	quota *cache.GuestQuota
 	gen   *idgen.Generator
 	codec *shortcode.Codec
-	// guestDailyLimit 游客每 IP 每日创建上限，<=0 时在 ShortenGuest 里回退内置默认值。
-	guestDailyLimit int
 
 	stats  chan string
 	stopCh chan struct{}
@@ -50,19 +48,18 @@ type LinkService struct {
 
 // NewLinkService 构造短链服务。
 //
-// 第六个参数刻意只收游客配额，而不是整个 *config.Config：
-// 服务层不该持有 MySQL DSN、JWT 密钥这类它用不到、也不该有能力读到的东西。
-// 缓存 TTL 同理已下沉到 cache.LinkCache 的构造参数里。
-func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, codec *shortcode.Codec, guestDailyLimit int) *LinkService {
+// 五个依赖全是对象，没有一个裸配置值：游客配额上限随 cache.GuestQuota 一起构造，
+// 缓存 TTL 已下沉到 cache.LinkCache。服务层不持有 *config.Config，
+// 也就没有能力读到 MySQL DSN、JWT 密钥这类它用不到、也不该看到的东西。
+func NewLinkService(repo *repository.LinkRepo, c *cache.LinkCache, quota *cache.GuestQuota, gen *idgen.Generator, codec *shortcode.Codec) *LinkService {
 	s := &LinkService{
-		repo:            repo,
-		cache:           c,
-		quota:           quota,
-		gen:             gen,
-		codec:           codec,
-		guestDailyLimit: guestDailyLimit,
-		stats:           make(chan string, 4096),
-		stopCh:          make(chan struct{}),
+		repo:   repo,
+		cache:  c,
+		quota:  quota,
+		gen:    gen,
+		codec:  codec,
+		stats:  make(chan string, 4096),
+		stopCh: make(chan struct{}),
 	}
 	s.wg.Add(1)
 	go s.statsWorker()
@@ -127,15 +124,12 @@ func (s *LinkService) createWithGeneratedCode(ctx context.Context, link *model.L
 // 防止公开接口被当作免费永久外链或钓鱼链接池使用。
 const guestLinkTTL = 24 * time.Hour
 
-// guestDailyQuotaFallback 游客每日配额的兜底值。配置缺失或配了非法值(<=0)时生效,
-// 保证公开接口永远有额度上限,不会因为一次配置失误而完全敞开。
-const guestDailyQuotaFallback = 5
-
 // ShortenGuest 游客创建短链:归属 user_id=0(无账号),固定 24 小时有效期,随机短码。
 // 自定义短码与自定义有效期对游客不可用,参数只收目标 URL 与客户端 IP——
 // 有效期、归属、短码形态完全由服务端决定。
 //
-// 防滥用共三层:组级全局限流(路由层)→ 按 IP 令牌桶(路由层)→ 每 IP 每日配额(本方法,可配置)。
+// 防滥用共三层:组级全局限流(路由层)→ 按 IP 令牌桶(路由层)→ 每 IP 每日配额
+// (由 cache.GuestQuota 自己计数并判定,上限可配置)。
 // 配额计数放在 URL 校验之后:被拒绝的尝试同样占用当日额度,防止用无效请求试探边界;
 // 计数失败(Redis 异常)时放行不阻断——此时发号器同样依赖 Redis,创建会随即失败,无需提前拒绝。
 func (s *LinkService) ShortenGuest(ctx context.Context, rawURL, clientIP string) (*model.Link, error) {
@@ -144,15 +138,11 @@ func (s *LinkService) ShortenGuest(ctx context.Context, rawURL, clientIP string)
 		return nil, err
 	}
 
-	limit := s.guestDailyLimit
-	if limit <= 0 {
-		limit = guestDailyQuotaFallback
-	}
 	if clientIP != "" {
-		count, err := s.quota.IncrToday(ctx, clientIP, time.Now())
+		_, exceeded, err := s.quota.IncrToday(ctx, clientIP, time.Now())
 		if err != nil {
 			log.Printf("guest quota incr %s: %v", clientIP, err)
-		} else if count > int64(limit) {
+		} else if exceeded {
 			return nil, ErrGuestQuotaExceeded
 		}
 	}

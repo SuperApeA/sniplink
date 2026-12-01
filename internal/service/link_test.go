@@ -53,6 +53,13 @@ func newTestDB(t *testing.T) *gorm.DB {
 // newTestService 用「内存 SQLite + miniredis」构造真实依赖，供单元测试使用。
 func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB, func()) {
 	t.Helper()
+	return newTestServiceWithQuota(t, 5)
+}
+
+// newTestServiceWithQuota 与 newTestService 相同，但可指定游客每日配额上限。
+// 配额上限在构造 GuestQuota 时归一化（<=0 回退默认值），因此边界用例需要从这里注入。
+func newTestServiceWithQuota(t *testing.T, guestDailyLimit int) (*LinkService, *repository.LinkRepo, *gorm.DB, func()) {
+	t.Helper()
 	db := newTestDB(t)
 	repo := repository.NewLinkRepo(db)
 
@@ -62,10 +69,10 @@ func newTestService(t *testing.T) (*LinkService, *repository.LinkRepo, *gorm.DB,
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	linkCache := cache.NewLinkCache(rdb, time.Hour, time.Minute)
-	guestQuota := cache.NewGuestQuota(rdb)
+	guestQuota := cache.NewGuestQuota(rdb, guestDailyLimit)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec()
-	svc := NewLinkService(repo, linkCache, guestQuota, gen, codec, 5)
+	svc := NewLinkService(repo, linkCache, guestQuota, gen, codec)
 	cleanup := func() {
 		svc.Close()
 		_ = rdb.Close()
@@ -501,11 +508,10 @@ func TestShortenGuestDailyQuota(t *testing.T) {
 }
 
 func TestShortenGuestQuotaFallback(t *testing.T) {
-	svc, _, _, cleanup := newTestService(t)
+	// 模拟未配置(guest_daily_limit<=0):应在构造 GuestQuota 时回退到内置默认 5,
+	// 而不是放开限制。
+	svc, _, _, cleanup := newTestServiceWithQuota(t, 0)
 	defer cleanup()
-
-	// 模拟未配置(guest_daily_limit<=0):应回退到内置默认 5,而不是放开限制
-	svc.cfg.Sniplink.GuestDailyLimit = 0
 
 	const ip = "7.7.7.7"
 	for i := 0; i < 5; i++ {

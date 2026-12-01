@@ -39,11 +39,11 @@ func main() {
 	userRepo := repository.NewUserRepo(db)
 
 	linkCache := cache.NewLinkCache(rdb, cfg.Redis.CacheTTL, cfg.Redis.EmptyCacheTTL)
-	guestQuota := cache.NewGuestQuota(rdb)
+	guestQuota := cache.NewGuestQuota(rdb, cfg.Sniplink.GuestDailyLimit)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
 
-	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec, cfg.Sniplink.GuestDailyLimit)
+	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
 	authSvc := service.NewAuthService(userRepo)
 
 	userHandler := handler.NewAuthHandler(authSvc, cfg)
