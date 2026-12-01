@@ -43,7 +43,6 @@ func main() {
 	linkSvc := service.NewLinkService(repo, linkCache, guestQuota, gen, codec, cfg)
 	userRepo := repository.NewUserRepo(db)
 	authSvc := service.NewAuthService(userRepo)
-	defer linkSvc.Close() // 确保异步统计的 worker 能安全退出
 
 	// 4.1初始化并配置 Gin 引擎
 	userHandler := handler.NewAuthHandler(authSvc, cfg)
@@ -61,7 +60,7 @@ func main() {
 	go runServer(srv, cfg.Sniplink.Addr)
 
 	// 6. 阻塞等待退出信号，并执行优雅关闭
-	gracefulShutdown(srv, db, rdb)
+	gracefulShutdown(srv, linkSvc, db, rdb)
 
 	log.Println("bye")
 }
@@ -112,8 +111,9 @@ func runServer(srv *http.Server, addr string) {
 	}
 }
 
-// gracefulShutdown 处理系统信号并优雅关闭资源
-func gracefulShutdown(srv *http.Server, db *gorm.DB, rdb *redis.Client) {
+// gracefulShutdown 处理系统信号并优雅关闭资源。
+// 关闭顺序不可调换：先断 HTTP，再停业务后台任务，最后关连接池。
+func gracefulShutdown(srv *http.Server, linkSvc *service.LinkService, db *gorm.DB, rdb *redis.Client) {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
@@ -130,7 +130,12 @@ func gracefulShutdown(srv *http.Server, db *gorm.DB, rdb *redis.Client) {
 		log.Printf("shutdown error: %v", err)
 	}
 
-	// 2. 关闭底层连接池 (注意顺序：先关 HTTP 再关 DB/Redis)
+	// 2. 停止业务后台任务。LinkService 的统计 worker 退出前会把缓冲的点击刷进数据库，
+	//    必须早于 DB 关闭——反过来的话，停机瞬间最后一批统计会打到已关闭的连接上。
+	//    放在 srv.Shutdown 之后也保证不会再有新的 recordClick 进来，排空的是完整一批。
+	linkSvc.Close()
+
+	// 3. 关闭底层连接池 (注意顺序：先关 HTTP 再关服务再关 DB/Redis)
 	if sqlDB, err := db.DB(); err == nil {
 		_ = sqlDB.Close()
 	}
