@@ -9,6 +9,14 @@ sniplink:
   guest_daily_limit: 5                # 游客(免登录)每 IP 每日最多创建的短链条数
   log_mod: "debug"                    # 日志模式：debug | release | test
 
+  # 允许注册的邮箱域名：精确匹配、忽略大小写；留空或删掉整段 = 不限制
+  # 只作用于注册，找回密码不校验（避免域名移出后老用户找不回密码）
+  allowed_email_domains: [
+    qq.com, foxmail.com, 163.com, 126.com, yeah.net, sina.com, sina.cn,
+    sohu.com, 139.com, 189.cn, gmail.com, outlook.com, hotmail.com,
+    live.com, icloud.com, yahoo.com, protonmail.com,
+  ]
+
 # 邮箱验证码发信配置。password 是邮箱后台的"客户端凭据"，不是登录密码，
 # 必须通过环境变量 SMTP_PASSWORD 注入，这里保持为空。
 # 本段不可删除：viper 的环境变量覆盖只对 yaml 中已存在的键生效。

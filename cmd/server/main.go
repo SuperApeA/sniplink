@@ -56,7 +56,7 @@ func main() {
 	// 令牌吊销：改密后让旧 JWT 立即失效。标记的存活时间取 JWT 有效期，
 	// 窗口一过标记自动过期，不需要任何清理任务。
 	tokenRevoker := cache.NewTokenRevoker(rdb, cfg.Sniplink.JwtExpirationTime)
-	authSvc := service.NewAuthService(userRepo, emailCodes, mailer, tokenRevoker)
+	authSvc := service.NewAuthService(userRepo, emailCodes, mailer, tokenRevoker, cfg.Sniplink.AllowedEmailDomains)
 	userHandler := handler.NewAuthHandler(authSvc, cfg)
 
 	ginRouter := router.Setup(cfg, linkHandler, userHandler, tokenRevoker)

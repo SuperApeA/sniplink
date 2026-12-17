@@ -49,6 +49,10 @@ func mapErr(err error) (int, string) {
 	// 邮箱注册相关错误映射
 	case errors.Is(err, service.ErrInvalidEmail):
 		return http.StatusBadRequest, "invalid email"
+	case errors.Is(err, service.ErrEmailDomainNotAllowed):
+		// 400 而不是 403：这是"你填的邮箱不在受理范围"，
+		// 属于输入不合规，不是权限不足。
+		return http.StatusBadRequest, "email domain not allowed"
 	case errors.Is(err, service.ErrEmailTaken):
 		return http.StatusConflict, "email already exists"
 	case errors.Is(err, service.ErrEmailCodeInvalid):

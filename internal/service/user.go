@@ -59,10 +59,70 @@ type AuthService struct {
 	codes   *cache.EmailCodeStore
 	mailer  mail.Mailer
 	revoker TokenRevoker
+	// allowedDomains 允许注册的邮箱域名白名单，构造时已规范化为小写。
+	// 空切片表示不限制——这是默认行为，与加白名单之前一致。
+	allowedDomains []string
 }
 
-func NewAuthService(repo *repository.UserRepo, codes *cache.EmailCodeStore, mailer mail.Mailer, revoker TokenRevoker) *AuthService {
-	return &AuthService{repo: repo, codes: codes, mailer: mailer, revoker: revoker}
+// NewAuthService 构造认证服务。
+// allowedDomains 为空表示允许任意邮箱域名注册；非空时只放行精确匹配的域名。
+func NewAuthService(repo *repository.UserRepo, codes *cache.EmailCodeStore, mailer mail.Mailer, revoker TokenRevoker, allowedDomains []string) *AuthService {
+	return &AuthService{
+		repo:           repo,
+		codes:          codes,
+		mailer:         mailer,
+		revoker:        revoker,
+		allowedDomains: normalizeDomains(allowedDomains),
+	}
+}
+
+// normalizeDomains 统一域名写法：去空白、去掉可能手误写上的前导 '@'、转小写。
+// 配置里写成 " @QQ.com " 与 "qq.com" 应当等价。
+func normalizeDomains(domains []string) []string {
+	if len(domains) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(domains))
+	for _, d := range domains {
+		d = strings.TrimSpace(d)
+		d = strings.TrimPrefix(d, "@")
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// isDomainAllowed 判断该邮箱的域名是否允许注册。白名单为空表示不限制。
+//
+// 用精确相等而不是 strings.HasSuffix：后缀匹配会让 "eviqq.com" 命中 "qq.com"，
+// 那份名单就等于没写。邮箱已在调用前规范化（小写 + 去空白），这里再兜一次小写，
+// 防止将来有人漏了规范化。
+func (s *AuthService) isDomainAllowed(email string) bool {
+	if len(s.allowedDomains) == 0 {
+		return true
+	}
+	at := strings.LastIndexByte(email, '@')
+	if at < 0 || at == len(email)-1 {
+		return false
+	}
+	domain := strings.ToLower(email[at+1:])
+	for _, allowed := range s.allowedDomains {
+		if domain == allowed {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowedDomains 返回允许注册的邮箱域名，供前端渲染后缀下拉框。
+// 返回副本，避免调用方改动内部状态；空切片表示不限制（前端据此回退为完整邮箱输入）。
+func (s *AuthService) AllowedDomains() []string {
+	out := make([]string, len(s.allowedDomains))
+	copy(out, s.allowedDomains)
+	return out
 }
 
 // normalizeEmail 统一邮箱形态：去首尾空白 + 转小写。
@@ -180,6 +240,11 @@ func (s *AuthService) SendRegisterCode(ctx context.Context, rawEmail string) err
 	if err := validateEmail(email); err != nil {
 		return err
 	}
+	// 域名校验放在发信之前：不在名单内就根本不发，省一次 SMTP 往返，
+	// 也让用户在等待邮件之前就知道这个邮箱不能用。
+	if !s.isDomainAllowed(email) {
+		return ErrEmailDomainNotAllowed
+	}
 
 	// 先判发信能力再判邮箱是否已注册：没有发信器时，任何请求都应得到同一个
 	// "服务未配置"答复，不因邮箱存量不同而呈现出可探测的差异。
@@ -248,6 +313,10 @@ func (s *AuthService) Register(ctx context.Context, p RegisterParams) (*model.Us
 	}
 	if err := validateEmail(email); err != nil {
 		return nil, err
+	}
+	// 发码时已拦过一次，这里是最终防线：绕过发码直接提交注册同样会被拒绝。
+	if !s.isDomainAllowed(email) {
+		return nil, ErrEmailDomainNotAllowed
 	}
 	if err := validatePassword(p.Password); err != nil {
 		return nil, err
