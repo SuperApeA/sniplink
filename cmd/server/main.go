@@ -20,6 +20,7 @@ import (
 	"sniplink/internal/config"
 	"sniplink/internal/handler"
 	"sniplink/internal/idgen"
+	"sniplink/internal/mail"
 	"sniplink/internal/repository"
 	"sniplink/internal/router"
 	"sniplink/internal/service"
@@ -34,21 +35,31 @@ func main() {
 	db := initMySQL(cfg)
 	rdb := initRedis(cfg)
 
-	// 3. 组装依赖。按依赖方向分层：仓储 → 缓存/发号 → 领域服务 → HTTP 处理器
-	linkRepo := repository.NewLinkRepo(db)
-	userRepo := repository.NewUserRepo(db)
+	// 3. 组装依赖。两条独立的依赖链，自上而下即依赖方向：
+	// 数据库 → 缓存/发号 → 应用服务 → HTTP 处理器
 
+	// —— 短链链路
+	linkRepo := repository.NewLinkRepo(db)
 	linkCache := cache.NewLinkCache(rdb, cfg.Redis.CacheTTL, cfg.Redis.EmptyCacheTTL)
 	guestQuota := cache.NewGuestQuota(rdb, cfg.Sniplink.GuestDailyLimit)
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
-
 	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
-	authSvc := service.NewAuthService(userRepo)
+	linkHandler := handler.NewLinkHandler(linkSvc, cfg)
 
+	// —— 认证链路
+	userRepo := repository.NewUserRepo(db)
+	// 验证码的有效期/冷却/日上限来自 smtp 段，缺省时由 cache 回退默认值。
+	emailCodes := cache.NewEmailCodeStore(rdb, cfg.SMTP.CodeTTL, cfg.SMTP.Cooldown, cfg.SMTP.DailyLimit)
+	// mailer 返回 nil 表示 SMTP 未配置：发码接口返回 503，短链功能不受影响。
+	mailer := mail.FromConfig(cfg)
+	// 令牌吊销：改密后让旧 JWT 立即失效。标记的存活时间取 JWT 有效期，
+	// 窗口一过标记自动过期，不需要任何清理任务。
+	tokenRevoker := cache.NewTokenRevoker(rdb, cfg.Sniplink.JwtExpirationTime)
+	authSvc := service.NewAuthService(userRepo, emailCodes, mailer, tokenRevoker)
 	userHandler := handler.NewAuthHandler(authSvc, cfg)
-	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
-	ginRouter := router.Setup(cfg, linkHandle, userHandler)
+
+	ginRouter := router.Setup(cfg, linkHandler, userHandler, tokenRevoker)
 
 	// 4. 构造 HTTP Server
 	srv := &http.Server{

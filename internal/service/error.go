@@ -26,4 +26,22 @@ var (
 	ErrInvalidCredentials = errors.New("invalid username or password")
 	ErrTokenGeneration    = errors.New("failed to generate token")
 	ErrPasswordHash       = errors.New("failed to hash password")
+
+	// 邮箱注册相关错误。
+	// 注意没有"发信失败"这一项：投递是异步的，失败只落日志不让客户端感知，
+	// 用户侧表现与"没收到邮件"一致，重发即可。
+	ErrInvalidEmail      = errors.New("invalid email")
+	ErrEmailTaken        = errors.New("email already exists")
+	ErrEmailCodeInvalid  = errors.New("invalid email code")
+	ErrEmailTooFrequent  = errors.New("please wait before requesting another code")
+	ErrEmailDailyLimit   = errors.New("email code daily limit reached")
+	ErrMailNotConfigured = errors.New("email service not configured")
+
+	// 密码重置相关错误
+	ErrEmailNotRegistered = errors.New("email not registered")
+	ErrOldPasswordWrong   = errors.New("current password is incorrect")
+	ErrSamePassword       = errors.New("new password must differ from current password")
+	// ErrWeakPassword 覆盖过短与过长两侧：bcrypt 只处理前 72 字节，
+	// 超出部分会被静默丢弃（库里存的与用户以为的不是同一个密码），必须前置拦住。
+	ErrWeakPassword = errors.New("password must be 6-72 characters")
 )

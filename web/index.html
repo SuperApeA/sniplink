@@ -81,9 +81,26 @@
 
         <form class="auth-form" id="authForm" novalidate>
           <div class="field">
-            <label for="username">用户名</label>
+            <label for="username" id="identifierLabel">用户名</label>
             <input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="3–20 位字符" maxlength="20" aria-describedby="usernameHint" required>
             <p class="field-hint" id="usernameHint" data-for="username"></p>
+          </div>
+
+          <!-- 邮箱字段仅注册时显示：邮箱是注册的必填凭证，登录时只用用户名或邮箱二选一 -->
+          <div class="field" id="emailField" hidden>
+            <label for="email">邮箱</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" aria-describedby="emailHint" inputmode="email">
+            <p class="field-hint" id="emailHint" data-for="email"></p>
+          </div>
+
+          <!-- 验证码字段仅注册时显示 -->
+          <div class="field" id="codeField" hidden>
+            <label for="code">邮箱验证码</label>
+            <div class="code-row">
+              <input class="input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" maxlength="6" aria-describedby="codeHint">
+              <button class="btn btn--ghost btn--sm auth-code-btn" type="button" id="sendCodeBtn">发送验证码</button>
+            </div>
+            <p class="field-hint" id="codeHint" data-for="code"></p>
           </div>
 
           <div class="field">
@@ -104,6 +121,9 @@
         </form>
 
         <p class="auth-switch"><span id="authSwitchText">还没有账号？</span> <button class="text-link" type="button" id="authSwitchBtn" data-auth-mode="register">创建一个</button></p>
+
+        <!-- 忘记密码：只在登录模式显示。用的是同一个改密页面，未登录态走"邮箱验证码"分支 -->
+        <p class="auth-forgot" id="forgotEntry"><a class="text-link" href="reset-password.html">忘记密码？</a></p>
 
         <p class="guest-entry">只想快速剪一条？<a class="text-link" href="guest.html">免登录创建临时短链 →</a></p>
       </div>

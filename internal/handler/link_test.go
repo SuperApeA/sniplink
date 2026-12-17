@@ -218,7 +218,8 @@ func TestGetUserLinksHandler(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("解析响应失败: %v", err)
 	}
-	if len(resp.Links) != 10 || resp.Total != 15 || resp.Page != 2 || resp.TotalPages != 2 {
+	// 造了 15 条，每页 10 条，第 2 页只剩 5 条
+	if len(resp.Links) != 5 || resp.Total != 15 || resp.Page != 2 || resp.TotalPages != 2 {
 		t.Fatalf("分页不符: links=%d total=%d page=%d pages=%d", len(resp.Links), resp.Total, resp.Page, resp.TotalPages)
 	}
 	if resp.Counts.All != 15 {

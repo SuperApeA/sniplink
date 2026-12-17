@@ -19,6 +19,33 @@ type Config struct {
 	Sniplink SniplinkConfig `mapstructure:"sniplink"`
 	MySQL    MySQLConfig    `mapstructure:"mysql"`
 	Redis    RedisConfig    `mapstructure:"redis"`
+	SMTP     SMTPConfig     `mapstructure:"smtp"`
+}
+
+// SMTPConfig 发信邮箱配置（邮箱验证码）。
+// Password 是邮箱服务商后台生成的"客户端凭据/授权码"，不是邮箱登录密码；
+// 生产环境通过 SMTP_PASSWORD 环境变量注入，配置文件里保持为空。
+// 注意：viper 的 AutomaticEnv 只对 yaml 中已存在的键生效，
+// 因此 config.yaml 与 config.example.yaml 必须保留 smtp 段，否则环境变量覆盖不生效。
+type SMTPConfig struct {
+	Host     string        `mapstructure:"host"`
+	Port     int           `mapstructure:"port"`
+	Username string        `mapstructure:"username"`
+	Password string        `mapstructure:"password"`
+	FromName string        `mapstructure:"from_name"`
+	Timeout  time.Duration `mapstructure:"timeout"`
+
+	// 以下是验证码策略参数。放在 smtp 段而不是 sniplink 段，是因为它们
+	// 只在具备发信能力时才有意义；改它们的目的通常也是"这个邮局发信太快/太慢"。
+	// 任一字段缺失或 <=0 时，cache.NewEmailCodeStore 会回退到内置默认值，
+	// 因此老配置文件不写这几项也能正常启动。
+	//
+	// CodeTTL    验证码有效期，同时决定邮件正文里"X 分钟内有效"的文案
+	// Cooldown   同一邮箱两次发码的最小间隔
+	// DailyLimit 同一邮箱每日发码上限（注册与找回密码共用一份额度）
+	CodeTTL    time.Duration `mapstructure:"code_ttl"`
+	Cooldown   time.Duration `mapstructure:"cooldown"`
+	DailyLimit int           `mapstructure:"daily_limit"`
 }
 
 // SniplinkConfig Sniplink的配置
@@ -87,6 +114,11 @@ func Load() *Config {
 	log.Printf("  - Server Addr : %s", cfg.Sniplink.Addr)
 	log.Printf("  - MySQL DSN   : %s", regexp.MustCompile(`:([^@]+)@`).ReplaceAllString(cfg.MySQL.DSN, ":***@"))
 	log.Printf("  - Redis Addr  : %s", cfg.Redis.Addr)
+	if cfg.SMTP.Host == "" {
+		log.Printf("  - SMTP        : 未配置（邮箱验证码功能不可用）")
+	} else {
+		log.Printf("  - SMTP        : %s:%d (user=%s)", cfg.SMTP.Host, cfg.SMTP.Port, cfg.SMTP.Username)
+	}
 
 	return &cfg
 }

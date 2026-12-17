@@ -243,7 +243,11 @@ func TestGetUserLinksPage(t *testing.T) {
 	past := now.Add(-24 * time.Hour)
 	future := now.Add(24 * time.Hour)
 	db.Create(&model.Link{Code: "aa", URL: "https://a.com", UserID: 1, ClickCount: 5, Enabled: true, ExpiresAt: &future})
-	db.Create(&model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9, Enabled: false})
+	// Enabled 带 gorm:"default:true"，Create 时零值 false 会被数据库默认值覆盖，
+	// 直接写 Enabled:false 入库仍是 true。要造"停用"状态必须建完再 Update。
+	bb := &model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9}
+	db.Create(bb)
+	db.Model(bb).Update("enabled", false)
 	db.Create(&model.Link{Code: "cc", URL: "https://c.com", UserID: 1, ClickCount: 7, Enabled: true, ExpiresAt: &past})
 	db.Create(&model.Link{Code: "dd", URL: "https://d.com", UserID: 2})
 	ctx := context.Background()
@@ -320,7 +324,10 @@ func TestGetUserOverview(t *testing.T) {
 	defer cleanup()
 
 	db.Create(&model.Link{Code: "aa", URL: "https://a.com", UserID: 1, ClickCount: 5, Enabled: true})
-	db.Create(&model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9, Enabled: false})
+	// 同上：停用状态无法用 Create 写入（default:true 会覆盖零值）。
+	bb := &model.Link{Code: "bb", URL: "https://b.com", UserID: 1, ClickCount: 9}
+	db.Create(bb)
+	db.Model(bb).Update("enabled", false)
 
 	overview, err := svc.GetUserOverview(context.Background(), 1)
 	if err != nil {
@@ -472,7 +479,7 @@ func TestShortenGuestForbiddenTarget(t *testing.T) {
 	}
 
 	// 登录用户路径同样拦截
-	if _, err := svc.Shorten(ctx, "http://[::ffff:10.0.0.1]/x", "", time.Hour, 1); !errors.Is(err, ErrForbiddenTarget) {
+	if _, err := svc.Shorten(context.Background(), "http://[::ffff:10.0.0.1]/x", "", time.Hour, 1); !errors.Is(err, ErrForbiddenTarget) {
 		t.Fatalf("登录用户私网目标应返回 ErrForbiddenTarget, 实际 %v", err)
 	}
 
