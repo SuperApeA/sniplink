@@ -38,6 +38,10 @@ const ERROR_DICT = {
   "invalid email": "邮箱格式不正确",
   "email already exists": "这个邮箱已经被注册",
   "invalid or expired email code": "验证码不正确或已过期，请重新获取",
+  "email not registered": "这个邮箱还没有注册",
+  "current password is incorrect": "当前密码不正确",
+  "new password must differ from current password": "新密码不能和当前密码相同",
+  "password must be 6-72 characters": "密码需要 6–72 位字符",
   "please wait before requesting another code": "发送太频繁，请稍后再试",
   "email code daily limit reached": "今天的验证码次数已用完，请明天再试",
   "email service not configured": "邮件服务暂未开启，请联系管理员",
@@ -190,6 +194,47 @@ async function demoRequest(path, options = {}) {
       return demoJson({ error: "invalid or expired email code" }, 400);
     }
     return demoJson({ message: "user created successfully" }, 201);
+  }
+
+  // POST /auth/password/code — 忘记密码发码。演示模式只校验格式，
+  // 未注册邮箱（demo@unregistered.com）用来演示"邮箱未注册"这条错误。
+  if (path === "/auth/password/code" && method === "POST") {
+    const email = String(body?.email || "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return demoJson({ error: "invalid email" }, 400);
+    }
+    if (email === "demo@unregistered.com") {
+      return demoJson({ error: "email not registered" }, 400);
+    }
+    return demoJson({ message: "verification code sent" });
+  }
+
+  // POST /auth/password/reset — 忘记密码重置。任意 6 位数字都通过，
+  // 便于评审；真实校验在服务端。
+  if (path === "/auth/password/reset" && method === "POST") {
+    if (!body?.email) return demoJson({ error: "invalid parameters" }, 400);
+    if (!/^\d{6}$/.test(String(body?.code || ""))) {
+      return demoJson({ error: "invalid or expired email code" }, 400);
+    }
+    if (String(body?.new_password || "").length < 6) {
+      return demoJson({ error: "password must be 6-72 characters" }, 400);
+    }
+    return demoJson({ message: "password reset, please sign in with your new password" });
+  }
+
+  // PUT /auth/password — 已登录改密。演示模式固定接受，便于走完流程；
+  // 输 "wrong" 作为当前密码可演示错误提示。
+  if (path === "/auth/password" && method === "PUT") {
+    if (body?.old_password === "wrong") {
+      return demoJson({ error: "current password is incorrect" }, 400);
+    }
+    if (body?.old_password === body?.new_password) {
+      return demoJson({ error: "new password must differ from current password" }, 400);
+    }
+    if (String(body?.new_password || "").length < 6) {
+      return demoJson({ error: "password must be 6-72 characters" }, 400);
+    }
+    return demoJson({ message: "password changed, please sign in again" });
   }
 
   // POST /links/guest — 游客创建：固定 24 小时，随机码（demo 不模拟按 IP 限流与每日配额）

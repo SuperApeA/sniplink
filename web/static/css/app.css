@@ -1364,6 +1364,21 @@ body {
   text-align: center;
 }
 
+/* 忘记密码入口：紧跟在"还没有账号？创建一个"下面，视觉上属于同一组辅助链接 */
+.auth-forgot {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+/* 重置密码页的"邮箱 + 验证码"分组：两个 .field 之间需要与表单同样的间距，
+   但外层 .auth-form 的 gap 管不到嵌套的这一层 */
+#forgotFields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 /* 游客入口（登录页） */
 .guest-entry {
   margin: 14px 0 0;

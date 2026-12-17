@@ -52,6 +52,10 @@ function setAuthMode(mode, { focus = false } = {}) {
   if (emailField) emailField.hidden = !isRegister;
   if (codeField) codeField.hidden = !isRegister;
 
+  // "忘记密码"只在登录态下有意义：注册流程里出现会让人以为注册失败要重置。
+  const forgotEntry = document.getElementById("forgotEntry");
+  if (forgotEntry) forgotEntry.hidden = isRegister;
+
   if (!isRegister) {
     const emailInput = document.getElementById("email");
     if (emailInput) emailInput.value = "";
