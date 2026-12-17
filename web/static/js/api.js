@@ -36,6 +36,7 @@ const ERROR_DICT = {
   "username already exists": "这个用户名已经被注册",
   "invalid username or password": "用户名或密码不正确",
   "invalid email": "邮箱格式不正确",
+  "email domain not allowed": "该邮箱暂不支持注册，请使用 QQ、163、Gmail 等主流邮箱",
   "email already exists": "这个邮箱已经被注册",
   "invalid or expired email code": "验证码不正确或已过期，请重新获取",
   "email not registered": "这个邮箱还没有注册",
@@ -194,6 +195,23 @@ async function demoRequest(path, options = {}) {
       return demoJson({ error: "invalid or expired email code" }, 400);
     }
     return demoJson({ message: "user created successfully" }, 201);
+  }
+
+  // GET /auth/email/domains — 允许注册的邮箱后缀，供注册页渲染下拉框。
+  // 演示模式给一份与线上默认配置接近的列表。
+  if (path === "/auth/email/domains" && method === "GET") {
+    return demoJson({
+      domains: [
+        "qq.com",
+        "foxmail.com",
+        "163.com",
+        "126.com",
+        "gmail.com",
+        "outlook.com",
+        "icloud.com",
+        "v.cd"
+      ]
+    });
   }
 
   // POST /auth/password/code — 忘记密码发码。演示模式只校验格式，
