@@ -472,7 +472,7 @@ func TestShortenGuestForbiddenTarget(t *testing.T) {
 	}
 
 	// 登录用户路径同样拦截
-	if _, err := svc.Shorten(ctx, "http://[::ffff:10.0.0.1]/x", "", time.Hour, 1); !errors.Is(err, ErrForbiddenTarget) {
+	if _, err := svc.Shorten(context.Background(), "http://[::ffff:10.0.0.1]/x", "", time.Hour, 1); !errors.Is(err, ErrForbiddenTarget) {
 		t.Fatalf("登录用户私网目标应返回 ErrForbiddenTarget, 实际 %v", err)
 	}
 
