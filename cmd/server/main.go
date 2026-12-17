@@ -50,13 +50,16 @@ func main() {
 		log.Println("smtp not configured: email verification code is disabled")
 	}
 	emailCodes := cache.NewEmailCodeStore(rdb, 10*time.Minute, 60*time.Second, 10)
+	// 令牌吊销：改密后让旧 JWT 立即失效。标记的存活时间取 JWT 有效期，
+	// 窗口一过标记自动过期，不需要任何清理任务。
+	tokenRevoker := cache.NewTokenRevoker(rdb, cfg.Sniplink.JwtExpirationTime)
 
 	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
-	authSvc := service.NewAuthService(userRepo, emailCodes, mailer)
+	authSvc := service.NewAuthService(userRepo, emailCodes, mailer, tokenRevoker)
 
 	userHandler := handler.NewAuthHandler(authSvc, cfg, mailReady)
 	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
-	ginRouter := router.Setup(cfg, linkHandle, userHandler)
+	ginRouter := router.Setup(cfg, linkHandle, userHandler, tokenRevoker)
 
 	// 4. 构造 HTTP Server
 	srv := &http.Server{

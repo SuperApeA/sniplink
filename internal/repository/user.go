@@ -72,7 +72,6 @@ func (r *UserRepo) FindByEmail(ctx context.Context, email string) (*model.User, 
 }
 
 // FindByIdentifier 按"用户名或邮箱"取用户，供登录使用。
-//
 // 安全性依赖一条注册侧的硬约束：用户名一律不允许包含 '@'（见 service.Register）。
 // 没有这条约束时，若 A 的用户名恰好等于 B 的邮箱，OR 查询可能取到错的人，
 // 造成"用 A 的密码登进 B 的账号"这类串号事故。
@@ -91,4 +90,27 @@ func (r *UserRepo) FindByIdentifier(ctx context.Context, identifier string) (*mo
 		return nil, err
 	}
 	return &u, nil
+}
+
+// FindByID 按主键取用户。改密码时用来校验旧密码。
+func (r *UserRepo) FindByID(ctx context.Context, id uint64) (*model.User, error) {
+	var u model.User
+	if err := r.db.WithContext(ctx).
+		Where("id = ?", id).
+		First(&u).Error; err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// UpdatePassword 覆盖密码哈希。
+//
+// 用 Update 而不是 Save：Save 会把整个结构体写回，
+// 若并发有别的字段变更（例如将来加 last_login_at），会互相覆盖。
+// 这里只动 password_hash 一列，语义最小。
+func (r *UserRepo) UpdatePassword(ctx context.Context, userID uint64, passwordHash string) error {
+	return r.db.WithContext(ctx).
+		Model(&model.User{}).
+		Where("id = ?", userID).
+		Update("password_hash", passwordHash).Error
 }

@@ -61,6 +61,18 @@ func mapErr(err error) (int, string) {
 	case errors.Is(err, service.ErrMailNotConfigured):
 		return http.StatusServiceUnavailable, "email service not configured"
 
+	// 密码重置相关错误映射。
+	// 注意 ErrOldPasswordWrong 用 400 而不是 401：401 会被前端当成会话过期，
+	// 用户只是当前密码填错，不该被清凭证踢回登录页。
+	case errors.Is(err, service.ErrEmailNotRegistered):
+		return http.StatusBadRequest, "email not registered"
+	case errors.Is(err, service.ErrOldPasswordWrong):
+		return http.StatusBadRequest, "current password is incorrect"
+	case errors.Is(err, service.ErrSamePassword):
+		return http.StatusBadRequest, "new password must differ from current password"
+	case errors.Is(err, service.ErrWeakPassword):
+		return http.StatusBadRequest, "password must be 6-72 characters"
+
 	default:
 		return http.StatusInternalServerError, "internal error"
 	}

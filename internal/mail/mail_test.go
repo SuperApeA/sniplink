@@ -8,7 +8,7 @@ import (
 )
 
 func TestBuildMessage(t *testing.T) {
-	raw := string(buildMessage("noreply@example.com", "Sniplink", "user@example.com", "123456", 10*time.Minute))
+	raw := string(buildMessage("noreply@example.com", "Sniplink", "user@example.com", "123456", SceneRegister, 10*time.Minute))
 
 	// 头部与正文之间必须有一个空行，否则邮件客户端会把正文当成头部解析。
 	// 这里刻意检查 "\n\n" 而不是 "\r\n\r\n"：CRLF 由 textproto.dotWriter 统一补齐，
@@ -23,7 +23,7 @@ func TestBuildMessage(t *testing.T) {
 		t.Fatal("缺少 Subject 头")
 	}
 	// 中文主题必须编码，否则收件端乱码。
-	if strings.Contains(raw, "邮箱验证码") {
+	if strings.Contains(raw, "注册验证码") {
 		t.Fatal("非 ASCII 主题应经 RFC 2047 编码，不应出现原文")
 	}
 	if !strings.Contains(raw, "123456") {
@@ -39,9 +39,38 @@ func TestBuildMessage(t *testing.T) {
 
 func TestBuildMessageTTLFallback(t *testing.T) {
 	// ttl 非法时回退到 10 分钟，避免正文出现 "0 分钟有效"。
-	raw := string(buildMessage("a@example.com", "S", "b@example.com", "111111", 0))
+	raw := string(buildMessage("a@example.com", "S", "b@example.com", "111111", SceneRegister, 0))
 	if !strings.Contains(raw, "10 分钟") {
 		t.Fatalf("ttl<=0 应回退为 10 分钟, 实际 %s", raw)
+	}
+}
+
+// 两种场景的文案必须不同：用户收到"注册验证码"却是在改密码，会以为被钓鱼。
+func TestSceneContentDiffers(t *testing.T) {
+	regSubject, regTitle, _ := sceneContent(SceneRegister)
+	resetSubject, resetTitle, _ := sceneContent(SceneResetPassword)
+
+	if regSubject == resetSubject {
+		t.Fatalf("注册与重置的主题不应相同: %q", regSubject)
+	}
+	if regTitle == resetTitle {
+		t.Fatalf("注册与重置的标题不应相同: %q", regTitle)
+	}
+
+	// 未知场景回退到注册文案，保证模板不为空
+	fallbackSubject, _, _ := sceneContent(Scene("unknown"))
+	if fallbackSubject != regSubject {
+		t.Fatalf("未知场景应回退为注册文案, 实际 %q", fallbackSubject)
+	}
+}
+
+func TestBuildMessageResetScene(t *testing.T) {
+	raw := string(buildMessage("noreply@example.com", "Sniplink", "user@example.com", "654321", SceneResetPassword, 10*time.Minute))
+	if !strings.Contains(raw, "重置登录密码") {
+		t.Fatal("重置场景正文应包含'重置登录密码'")
+	}
+	if !strings.Contains(raw, "654321") {
+		t.Fatal("正文应包含验证码")
 	}
 }
 
@@ -74,10 +103,10 @@ func TestSendVerifyCodeRejectsBadRecipient(t *testing.T) {
 		t.Fatalf("New: %v", err)
 	}
 	// 收件人非法时应在建连之前就返回，不产生网络请求。
-	if err := s.SendVerifyCode(context.Background(), "not-an-email", "123456", time.Minute); err == nil {
+	if err := s.SendVerifyCode(context.Background(), "not-an-email", "123456", SceneRegister, time.Minute); err == nil {
 		t.Fatal("非法收件人应报错")
 	}
-	if err := s.SendVerifyCode(context.Background(), "a@example.com", "", time.Minute); err == nil {
+	if err := s.SendVerifyCode(context.Background(), "a@example.com", "", SceneRegister, time.Minute); err == nil {
 		t.Fatal("空验证码应报错")
 	}
 }
