@@ -89,7 +89,16 @@
           <!-- 邮箱字段仅注册时显示：邮箱是注册的必填凭证，登录时只用用户名或邮箱二选一 -->
           <div class="field" id="emailField" hidden>
             <label for="email">邮箱</label>
+            <!-- 默认：完整邮箱输入（服务端未配置域名白名单时使用） -->
             <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" aria-describedby="emailHint" inputmode="email">
+
+            <!-- 白名单非空时切换为：前缀 + @ + 后缀下拉，避免用户输入不受支持的域名 -->
+            <div class="email-picker" id="emailPicker" hidden>
+              <input class="input" id="emailLocal" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="邮箱前缀" maxlength="64" aria-label="邮箱前缀" aria-describedby="emailHint">
+              <span class="email-at" aria-hidden="true">@</span>
+              <select class="input email-domain" id="emailDomain" aria-label="邮箱后缀"></select>
+            </div>
+
             <p class="field-hint" id="emailHint" data-for="email"></p>
           </div>
 

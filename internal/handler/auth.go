@@ -59,6 +59,19 @@ type ChangePasswordRequest struct {
 	NewPassword string `json:"new_password" binding:"required,min=6"`
 }
 
+// ListEmailDomains 返回允许注册的邮箱域名，供注册页渲染后缀下拉框。
+//
+// 公开、无鉴权：这份名单本来就会通过"填错域名被拒"暴露，藏起来没有意义。
+// 空数组表示不限制，前端据此回退成完整邮箱输入框。
+func (h *AuthHandler) ListEmailDomains(c *gin.Context) {
+	domains := h.auth.AllowedDomains()
+	if domains == nil {
+		// 明确返回 []，而不是 null：前端只需判断 length，不必再判空类型。
+		domains = []string{}
+	}
+	c.JSON(http.StatusOK, gin.H{"domains": domains})
+}
+
 // Register 注册
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req RegisterRequest

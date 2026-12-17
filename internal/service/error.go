@@ -36,6 +36,9 @@ var (
 	ErrEmailTooFrequent  = errors.New("please wait before requesting another code")
 	ErrEmailDailyLimit   = errors.New("email code daily limit reached")
 	ErrMailNotConfigured = errors.New("email service not configured")
+	// ErrEmailDomainNotAllowed 邮箱域名不在允许注册的白名单内。
+	// 只出现在注册链路（发码、提交注册）；找回密码不校验此规则。
+	ErrEmailDomainNotAllowed = errors.New("email domain not allowed")
 
 	// 密码重置相关错误
 	ErrEmailNotRegistered = errors.New("email not registered")

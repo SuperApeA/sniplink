@@ -35,6 +35,10 @@ func Setup(cfg *config.Config, linkHandle *handler.LinkHandler, userHandler *han
 		api.POST("/register", userHandler.Register)
 		api.POST("/login", userHandler.Login)
 
+		// 允许注册的邮箱域名，供注册页渲染后缀下拉框。
+		// 无敏感信息、无状态，因此不限流（它会被注册页在首屏拉一次）。
+		api.GET("/auth/email/domains", userHandler.ListEmailDomains)
+
 		// 邮箱验证码。发信是最容易被滥用的环节，因此叠加两层防护：
 		// 本层按 IP 令牌桶（每 IP 每分钟 3 次，突发 3）挡住脚本批量刷；
 		// 缓存层再做单邮箱 60 秒冷却 + 每日上限（见 cache.EmailCodeStore）。

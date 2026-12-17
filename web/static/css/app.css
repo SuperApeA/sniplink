@@ -1336,6 +1336,41 @@ body {
   align-items: stretch;
 }
 
+/* 邮箱输入：前缀 + @ + 后缀下拉。
+   前缀可伸缩，后缀定宽（最长的 protonmail.com 也能放下），@ 只是视觉分隔。 */
+.email-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.email-picker .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.email-at {
+  flex: none;
+  font-size: 14px;
+  color: var(--faint);
+}
+
+/* 选择器必须带 .email-picker 前缀：上面那条 .email-picker .input 是双类名，
+   特异性高于单类名的 .email-domain，会把 select 也变成 flex:1 1 auto 的可收缩项。
+   后缀框一旦可收缩，写多少像素都会被按比例压回去——
+   之前 158px 显示成 "@gmail.c"、190px 仍显示成 "protonmail." 都是这个原因，
+   不是宽度不够，是被 flex 压缩了。 */
+.email-picker .email-domain {
+  flex: 0 0 auto;
+  /* 宽度交给浏览器按"最宽选项 + 下拉箭头"自己算，不写死像素。
+     原生 select 的固有宽度本就取最宽选项，域名列表怎么改都不会被切。 */
+  width: auto;
+  /* 窄屏兜底：真放不下时宁可截断，也不让下拉把卡片撑破。 */
+  min-width: 112px;
+  max-width: 62%;
+  font-size: 13.5px;
+}
+
 .code-row .input {
   flex: 1;
   min-width: 0;

@@ -63,6 +63,16 @@ type SniplinkConfig struct {
 	// 未配置或配了非法值(<=0)时,由 cache.GuestQuota 在构造时回退到内置默认值 5。
 	GuestDailyLimit int    `mapstructure:"guest_daily_limit"`
 	LogMod          string `mapstructure:"log_mod"`
+
+	// AllowedEmailDomains 允许注册的邮箱域名白名单。
+	//
+	// 匹配规则是**域名精确相等**（忽略大小写），不做后缀包含：
+	// 用 HasSuffix 会让 "eviqq.com" 命中 "qq.com"，等于名单形同虚设。
+	//
+	// 留空表示不限制——默认行为与加这个功能之前一致，不会因为漏配把所有注册挡在门外。
+	// 只作用于注册链路（发码 + 提交注册）；找回密码不校验，
+	// 否则某个域名被移出名单后，用该域名注册的老用户连密码都找不回来。
+	AllowedEmailDomains []string `mapstructure:"allowed_email_domains"`
 }
 
 // MySQLConfig MySQL配置
@@ -112,6 +122,11 @@ func Load() *Config {
 	}
 	log.Printf("config loaded successfully:")
 	log.Printf("  - Server Addr : %s", cfg.Sniplink.Addr)
+	if len(cfg.Sniplink.AllowedEmailDomains) == 0 {
+		log.Printf("  - Email Domains: 未配置，允许任意邮箱域名注册")
+	} else {
+		log.Printf("  - Email Domains: 允许 %d 个域名注册", len(cfg.Sniplink.AllowedEmailDomains))
+	}
 	log.Printf("  - MySQL DSN   : %s", regexp.MustCompile(`:([^@]+)@`).ReplaceAllString(cfg.MySQL.DSN, ":***@"))
 	log.Printf("  - Redis Addr  : %s", cfg.Redis.Addr)
 	if cfg.SMTP.Host == "" {

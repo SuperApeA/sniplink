@@ -15,7 +15,9 @@ import (
 
 	"sniplink/internal/cache"
 	"sniplink/internal/mail"
+	"sniplink/internal/model"
 	"sniplink/internal/repository"
+	"sniplink/internal/utils"
 )
 
 // testEnv 一次测试所需的完整依赖。
@@ -27,6 +29,8 @@ type testEnv struct {
 	mailer  *fakeMailer
 	revoker *cache.TokenRevoker
 	mr      *miniredis.Miniredis
+	// repo 暴露给需要直接造数据的用例（例如模拟白名单收紧前注册的老账号）。
+	repo *repository.UserRepo
 }
 
 // newTestUserRepo 用内存 SQLite 构造用户仓库（users 表 DDL 与 model.User 对齐）。
@@ -89,8 +93,14 @@ func (f *fakeMailer) count() int {
 }
 
 // newTestEnv 组装"SQLite + miniredis + fake mailer + 真实吊销器"的完整 service。
-// 吊销器用真实实现（只是底层 Redis 换成 miniredis），这样"改密后令牌失效"是被真正验证的。
+// 吊销器用真实实现（只是底层 Redis 换成了 miniredis），这样"改密后令牌失效"是被真正验证的。
+// 不限制邮箱域名（allowedDomains 为 nil），与加白名单前的行为一致。
 func newTestEnv(t *testing.T) *testEnv {
+	return newTestEnvWithDomains(t, nil)
+}
+
+// newTestEnvWithDomains 同上，但指定邮箱域名白名单。
+func newTestEnvWithDomains(t *testing.T, allowedDomains []string) *testEnv {
 	t.Helper()
 	repo := newTestUserRepo(t)
 
@@ -102,11 +112,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	revoker := cache.NewTokenRevoker(rdb, 30*time.Minute)
 	m := &fakeMailer{}
 	return &testEnv{
-		svc:     NewAuthService(repo, codes, m, revoker),
+		svc:     NewAuthService(repo, codes, m, revoker, allowedDomains),
 		codes:   codes,
 		mailer:  m,
 		revoker: revoker,
 		mr:      mr,
+		repo:    repo,
 	}
 }
 
@@ -279,7 +290,7 @@ func TestSendRegisterCodeWhenMailerMissing(t *testing.T) {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	// mailer 为 nil：SMTP 未配置的场景，必须明确报"未配置"而不是假装成功
-	svc := NewAuthService(repo, cache.NewEmailCodeStore(rdb, 10*time.Minute, time.Minute, 10), nil, nil)
+	svc := NewAuthService(repo, cache.NewEmailCodeStore(rdb, 10*time.Minute, time.Minute, 10), nil, nil, nil)
 	if err := svc.SendRegisterCode(context.Background(), "x@example.com"); !errors.Is(err, ErrMailNotConfigured) {
 		t.Fatalf("mailer 为 nil 应返回 ErrMailNotConfigured, 实际 %v", err)
 	}
@@ -457,3 +468,121 @@ func TestChangePassword(t *testing.T) {
 }
 
 var _ mail.Mailer = (*fakeMailer)(nil)
+
+/* --------------------------------------------------------------------------
+   邮箱域名白名单
+   -------------------------------------------------------------------------- */
+
+func TestEmailDomainWhitelist(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{"qq.com", "163.com"})
+	ctx := context.Background()
+
+	// 名单内：正常发码
+	if err := env.svc.SendRegisterCode(ctx, "alice@qq.com"); err != nil {
+		t.Fatalf("白名单内域名应可发码: %v", err)
+	}
+	env.waitMail(t)
+
+	// 名单外：拒绝，且不消耗 SMTP 配额
+	before := env.mailer.count()
+	if err := env.svc.SendRegisterCode(ctx, "bob@gmail.com"); !errors.Is(err, ErrEmailDomainNotAllowed) {
+		t.Fatalf("名单外域名应返回 ErrEmailDomainNotAllowed, 实际 %v", err)
+	}
+	if env.mailer.count() != before {
+		t.Fatal("被拒绝的域名不应发信")
+	}
+}
+
+// 域名必须精确相等：后缀包含会让 eviqq.com 命中 qq.com，名单等于没写。
+func TestDomainMatchIsExact(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{"qq.com"})
+	ctx := context.Background()
+
+	if err := env.svc.SendRegisterCode(ctx, "evil@eviqq.com"); !errors.Is(err, ErrEmailDomainNotAllowed) {
+		t.Fatalf("eviqq.com 不应命中 qq.com, 实际 %v", err)
+	}
+	if err := env.svc.SendRegisterCode(ctx, "evil@qq.com.evil.com"); !errors.Is(err, ErrEmailDomainNotAllowed) {
+		t.Fatalf("qq.com.evil.com 不应命中 qq.com, 实际 %v", err)
+	}
+}
+
+// 大小写与配置里的手误（前导 @、首尾空白）都不应影响匹配。
+func TestDomainMatchIsCaseInsensitive(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{" @QQ.com "})
+	ctx := context.Background()
+
+	if err := env.svc.SendRegisterCode(ctx, "Alice@QQ.COM"); err != nil {
+		t.Fatalf("域名匹配应忽略大小写与配置里的空白, 实际 %v", err)
+	}
+}
+
+// 绕过发码直接提交注册时，同样要拦住名单外域名——这是最终防线。
+func TestRegisterRejectsDisallowedDomain(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{"qq.com"})
+	ctx := context.Background()
+
+	// 伪造一枚该邮箱的注册码，模拟"绕过发码阶段"的请求
+	env.seedCode(t, cache.PurposeRegister, "carol@gmail.com", "123456")
+	if _, err := env.svc.Register(ctx, RegisterParams{
+		Username: "carol", Email: "carol@gmail.com", Password: "secret123", Code: "123456",
+	}); !errors.Is(err, ErrEmailDomainNotAllowed) {
+		t.Fatalf("提交注册也应拒绝名单外域名, 实际 %v", err)
+	}
+}
+
+// 未配置白名单（为空）表示不限制，行为与加此功能之前一致。
+func TestEmptyWhitelistAllowsAnyDomain(t *testing.T) {
+	env := newTestEnv(t) // allowedDomains 为 nil
+	ctx := context.Background()
+
+	for _, email := range []string{"a@gmail.com", "b@some-corp.cn", "c@v.cd"} {
+		if err := env.svc.SendRegisterCode(ctx, email); err != nil {
+			t.Fatalf("未配置白名单时 %s 应可发码, 实际 %v", email, err)
+		}
+	}
+}
+
+// AllowedDomains 供前端渲染后缀下拉框：需要规范化，并且返回副本。
+func TestAllowedDomains(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{" @QQ.com ", "163.com", ""})
+	got := env.svc.AllowedDomains()
+	if len(got) != 2 || got[0] != "qq.com" || got[1] != "163.com" {
+		t.Fatalf("域名应被规范化并跳过空项, 实际 %v", got)
+	}
+
+	// 返回副本：调用方改动不应污染服务内部状态
+	got[0] = "evil.com"
+	if again := env.svc.AllowedDomains(); again[0] != "qq.com" {
+		t.Fatalf("AllowedDomains 应返回副本, 实际 %v", again)
+	}
+}
+
+// 未配置时返回空切片，前端据此回退为完整邮箱输入框。
+func TestAllowedDomainsEmpty(t *testing.T) {
+	env := newTestEnv(t)
+	if got := env.svc.AllowedDomains(); len(got) != 0 {
+		t.Fatalf("未配置白名单时应返回空, 实际 %v", got)
+	}
+}
+
+// 找回密码不受白名单约束：名单收紧后，用旧域名注册的用户仍必须能改密码。
+func TestResetPasswordIgnoresWhitelist(t *testing.T) {
+	env := newTestEnvWithDomains(t, []string{"qq.com"})
+	ctx := context.Background()
+
+	// 直接造一个 gmail 账号，模拟白名单收紧之前就存在的老用户
+	email := "legacy@gmail.com"
+	hash, err := utils.HashPassword("old-pass-1")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	if err := env.repo.Create(ctx, &model.User{
+		Username: "legacy", Email: &email, PasswordHash: hash,
+	}); err != nil {
+		t.Fatalf("造老账号: %v", err)
+	}
+
+	if err := env.svc.SendResetPasswordCode(ctx, email); err != nil {
+		t.Fatalf("找回密码不应受白名单限制, 实际 %v", err)
+	}
+}
