@@ -34,6 +34,18 @@ type SMTPConfig struct {
 	Password string        `mapstructure:"password"`
 	FromName string        `mapstructure:"from_name"`
 	Timeout  time.Duration `mapstructure:"timeout"`
+
+	// 以下是验证码策略参数。放在 smtp 段而不是 sniplink 段，是因为它们
+	// 只在具备发信能力时才有意义；改它们的目的通常也是"这个邮局发信太快/太慢"。
+	// 任一字段缺失或 <=0 时，cache.NewEmailCodeStore 会回退到内置默认值，
+	// 因此老配置文件不写这几项也能正常启动。
+	//
+	// CodeTTL    验证码有效期，同时决定邮件正文里"X 分钟内有效"的文案
+	// Cooldown   同一邮箱两次发码的最小间隔
+	// DailyLimit 同一邮箱每日发码上限（注册与找回密码共用一份额度）
+	CodeTTL    time.Duration `mapstructure:"code_ttl"`
+	Cooldown   time.Duration `mapstructure:"cooldown"`
+	DailyLimit int           `mapstructure:"daily_limit"`
 }
 
 // SniplinkConfig Sniplink的配置

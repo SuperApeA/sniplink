@@ -19,6 +19,10 @@ smtp:
   password: ""                        # 授权码/客户端凭据，生产走 SMTP_PASSWORD 环境变量
   from_name: "Sniplink"               # 收件箱里显示的发送人名称
   timeout: "30s"                      # 单次投递超时，防止 SMTP 卡死拖垮请求
+  # 验证码策略。缺失或 <=0 时回退内置默认值（10m / 60s / 10）。
+  code_ttl: "10m"                     # 验证码有效期，同时决定邮件正文里"X 分钟内有效"的文案
+  cooldown: "60s"                     # 同一邮箱两次发码的最小间隔
+  daily_limit: 10                     # 同一邮箱每日发码上限（注册与找回密码共用一份额度）
 
 mysql:
   dsn: "root:root@tcp(127.0.0.1:3306)/sniplink?charset=utf8mb4&parseTime=True&loc=Local"

@@ -31,8 +31,13 @@ const (
 	// 只有前 72 位生效而他本人不知道——必须前置拒绝，不能依赖底层报错。
 	minPasswordLen = 6
 	maxPasswordLen = 72
-	// sendMailTimeout 单次 SMTP 投递的协程级超时（独立于请求 ctx）。
-	sendMailTimeout = 30 * time.Second
+	// sendMailTimeout 投递协程的兜底超时，必须**大于** smtp.timeout 配置。
+	//
+	// 真实超时由 mail.Sender 按 smtp.timeout 控制（它会为连接设 deadline，
+	// 读写与握手都受其约束）；这里只是防止意外情况下协程永久挂住。
+	// 曾经取 30s，结果把配置里更大的值截断了——用户把 timeout 调到 60s 却不生效。
+	// 兜底值就该宽到不参与决策。
+	sendMailTimeout = 2 * time.Minute
 	// revokeTimeout 写入"令牌作废时刻"的超时。这是改密的收尾动作，
 	// 不该因为 Redis 抖动把整个请求挂住。
 	revokeTimeout = 3 * time.Second

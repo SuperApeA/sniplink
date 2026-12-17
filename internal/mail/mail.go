@@ -13,12 +13,15 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"log"
 	"mime"
 	"net"
 	"net/mail"
 	"net/smtp"
 	"strings"
 	"time"
+
+	"sniplink/internal/config"
 )
 
 // ErrNotConfigured SMTP 未配置（host 为空）时返回，调用方据此给出可读提示。
@@ -179,6 +182,34 @@ func isImplicitTLS(addr string) bool {
 		return false
 	}
 	return port == "465"
+}
+
+// FromConfig 按配置构造发信器。返回 nil 表示 SMTP 未配置齐全，发码功能不可用。
+//
+// 用 nil 而不是 (Mailer, bool)：两者表达的是同一个事实，同时返回会让调用方
+// 有两个真相可依，迟早不同步。接口的零值天然表示"没有发信能力"。
+//
+// 未配置不算错误，也不阻断启动——短链主功能与邮箱发信应当可以独立部署，
+// 没有 SMTP 的环境仍要能跑起来（只是注册与找回密码走不通）。
+// 状态提示在这里打一次，装配层不必再为它写判断。
+//
+// 放在 mail 包而不是 main 里，是因为"什么算配置齐全"属于 SMTP 能力自己的知识；
+// 以后加新参数（TLS 版本、发信限速等）只需要改这一处。
+func FromConfig(cfg *config.Config) Mailer {
+	if cfg == nil || cfg.SMTP.Host == "" || cfg.SMTP.Username == "" || cfg.SMTP.Password == "" {
+		log.Println("[mail] smtp not configured, email verification is disabled")
+		return nil
+	}
+	sender, err := New(
+		cfg.SMTP.Host, cfg.SMTP.Port,
+		cfg.SMTP.Username, cfg.SMTP.Password,
+		cfg.SMTP.FromName, cfg.SMTP.Timeout,
+	)
+	if err != nil {
+		log.Printf("[mail] init smtp sender failed: %v", err)
+		return nil
+	}
+	return sender
 }
 
 // sceneContent 返回某一场景下的主题、标题与说明文案。

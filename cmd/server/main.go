@@ -20,6 +20,7 @@ import (
 	"sniplink/internal/config"
 	"sniplink/internal/handler"
 	"sniplink/internal/idgen"
+	"sniplink/internal/mail"
 	"sniplink/internal/repository"
 	"sniplink/internal/router"
 	"sniplink/internal/service"
@@ -43,13 +44,10 @@ func main() {
 	gen := idgen.New(rdb)
 	codec := shortcode.NewCodec() // 字母表每次启动随机生成，短码不可预测、不可枚举
 
-	// 邮箱验证码：发信器可由配置缺省关闭（SMTP 未配置时 mailReady=false，注册不可用但服务照常启动），
-	// 验证码存储始终可用（不依赖 SMTP，便于日后改为"账号已有邮箱时只校验不发信"）。
-	mailer, mailReady := handler.MailerFromConfig(cfg)
-	if !mailReady {
-		log.Println("smtp not configured: email verification code is disabled")
-	}
-	emailCodes := cache.NewEmailCodeStore(rdb, 10*time.Minute, 60*time.Second, 10)
+	// 邮箱验证码：返回 nil 表示 SMTP 未配置，发码接口会返回 503，短链功能不受影响。
+	// 验证码的有效期/冷却/日上限来自 smtp 段，缺省时由 cache 回退默认值。
+	mailer := mail.FromConfig(cfg)
+	emailCodes := cache.NewEmailCodeStore(rdb, cfg.SMTP.CodeTTL, cfg.SMTP.Cooldown, cfg.SMTP.DailyLimit)
 	// 令牌吊销：改密后让旧 JWT 立即失效。标记的存活时间取 JWT 有效期，
 	// 窗口一过标记自动过期，不需要任何清理任务。
 	tokenRevoker := cache.NewTokenRevoker(rdb, cfg.Sniplink.JwtExpirationTime)
@@ -57,7 +55,7 @@ func main() {
 	linkSvc := service.NewLinkService(linkRepo, linkCache, guestQuota, gen, codec)
 	authSvc := service.NewAuthService(userRepo, emailCodes, mailer, tokenRevoker)
 
-	userHandler := handler.NewAuthHandler(authSvc, cfg, mailReady)
+	userHandler := handler.NewAuthHandler(authSvc, cfg)
 	linkHandle := handler.NewLinkHandler(linkSvc, cfg)
 	ginRouter := router.Setup(cfg, linkHandle, userHandler, tokenRevoker)
 
