@@ -1,247 +1,144 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>sniplink - 极简短链服务</title>
-    <style>
-        :root {
-            --primary: #4F46E5;
-            --primary-hover: #4338CA;
-            --bg: #F3F4F6;
-            --card-bg: #FFFFFF;
-            --text: #1F2937;
-            --border: #D1D5DB;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            padding: 40px 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        h1 { color: var(--primary); margin-bottom: 5px; }
-        p.subtitle { color: #6B7280; margin-bottom: 30px; }
-        .card {
-            background: var(--card-bg);
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-            width: 100%;
-            max-width: 600px;
-            margin-bottom: 20px;
-        }
-        .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 0.9rem; }
-        input[type="text"] {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            box-sizing: border-box;
-            font-size: 1rem;
-        }
-        input[type="text"]:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); }
-        button {
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 6px;
-            font-size: 1rem;
-            cursor: pointer;
-            width: 100%;
-            font-weight: bold;
-            transition: background 0.2s;
-        }
-        button:hover { background: var(--primary-hover); }
-        .result {
-            margin-top: 15px;
-            padding: 15px;
-            background: #ECFDF5;
-            border: 1px solid #10B981;
-            border-radius: 6px;
-            display: none;
-            word-break: break-all;
-        }
-        .result.error { background: #FEF2F2; border-color: #EF4444; color: #B91C1C; }
-        .result a { color: var(--primary); font-weight: bold; text-decoration: none; font-size: 1.1rem;}
-        .result a:hover { text-decoration: underline; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="sniplink — 把长链接，剪短一点。一个安静、快速的短链服务。">
+  <meta name="theme-color" content="#f3f4f6">
+  <title>sniplink — 把长链接，剪短一点</title>
+  <link rel="icon" type="image/svg+xml" href="static/img/favicon.svg">
+  <link rel="stylesheet" href="static/css/app.css">
 </head>
-<body>
+<body class="auth-page" data-page="auth">
+  <a class="skip-link" href="#username">跳到登录表单</a>
 
-    <h1>sniplink ✂️</h1>
-    <p class="subtitle">极简、高效的短链生成与管理服务</p>
+  <main class="auth-split">
+    <!-- 左：墨色展示面板 -->
+    <aside class="auth-side" aria-hidden="true">
+      <div class="side-top">
+        <span class="brand">
+          <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+            <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+            <circle cx="19.2" cy="4.8" r="1.5" fill="#2b47ff" stroke="none"/>
+          </svg>
+          <span class="brand-name">sniplink</span>
+        </span>
+        <span class="side-status"><span class="status-dot"></span>服务运行中</span>
+      </div>
 
-    <!-- 创建短链模块 -->
-    <div class="card">
-        <h2>🔗 生成短链</h2>
-        <div class="form-group">
-            <label>目标长链接 (URL)</label>
-            <input type="text" id="longUrl" placeholder="https://golang.google.cn">
+      <div class="side-body">
+        <p class="side-eyebrow">URL 短链工具</p>
+        <h1 class="side-title">把长链接，<br><em>剪短一点。</em></h1>
+
+        <div class="snap-demo">
+          <div class="snap-line">
+            <span class="snap-url">bilibili.com/video/BV1GJ411x7h7?share_source=copy_web</span>
+            <span class="snap-blade"></span>
+          </div>
+          <div class="snap-result">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            <span class="snap-code"><span id="snapHost"></span>/<b>snip</b></span>
+          </div>
         </div>
-        <div class="form-group">
-            <label>自定义短码 (可选，不填则自动生成)</label>
-            <input type="text" id="customCode" placeholder="如: golang，限1-16位字母数字">
+
+        <ul class="side-points">
+          <li>短码可以自己定，也可以随机生成</li>
+          <li>每一次点击，都被安静地记录</li>
+          <li>有效期由你决定，到期自动失效</li>
+          <li>免登录也能用：24 小时有效的临时短链</li>
+        </ul>
+      </div>
+
+      <div class="side-foot">
+        <span>© 2026 sniplink · by Aaj</span>
+        <a href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://gitee.com/SupermusicA/sniplink" target="_blank" rel="noopener noreferrer">Gitee</a>
+      </div>
+    </aside>
+
+    <!-- 右：表单区 -->
+    <section class="auth-main">
+      <span class="brand auth-mobile-brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M10.6 13.4a4.1 4.1 0 0 0 5.8 0l2.2-2.2a4.1 4.1 0 0 0-5.8-5.8l-1.2 1.2"/>
+          <path d="M13.4 10.6a4.1 4.1 0 0 0-5.8 0l-2.2 2.2a4.1 4.1 0 0 0 5.8 5.8l1.2-1.2"/>
+          <circle cx="19.2" cy="4.8" r="1.5" fill="var(--accent)" stroke="none"/>
+        </svg>
+        <span class="brand-name">sniplink</span>
+      </span>
+
+      <div class="auth-box reveal reveal-1">
+        <div class="auth-head">
+          <h2 class="auth-heading" id="authHeading">欢迎回来。</h2>
+          <p class="auth-copy" id="authCopy">登录后继续管理你的短链。</p>
         </div>
-        <button onclick="createLink()">立即生成</button>
 
-        <!-- 生成结果容器 -->
-        <div id="createResult" class="result" style="display: none;"></div>
-    </div>
-
-    <!-- 查询详情模块 -->
-    <div class="card">
-        <h2>📊 查看统计</h2>
-        <div class="form-group">
-            <label>输入短码 (Code)</label>
-            <input type="text" id="queryCode" placeholder="输入刚刚生成的短码">
+        <div class="auth-tabs" role="group" aria-label="登录或注册">
+          <button class="auth-tab is-active" type="button" id="tabLogin" data-auth-mode="login" aria-pressed="true">登录</button>
+          <button class="auth-tab" type="button" id="tabRegister" data-auth-mode="register" aria-pressed="false">注册</button>
         </div>
-        <button onclick="queryLink()">查询详情</button>
 
-        <!-- 查询结果容器 -->
-        <div id="queryResult" class="result" style="display: none; background: #EFF6FF; border-color: #3B82F6; color: #1E3A8A;"></div>
-    </div>
+        <form class="auth-form" id="authForm" novalidate>
+          <div class="field">
+            <label for="username" id="identifierLabel">用户名</label>
+            <input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="3–20 位字符" maxlength="20" aria-describedby="usernameHint" required>
+            <p class="field-hint" id="usernameHint" data-for="username"></p>
+          </div>
 
-    <script>
-        // 后端跑在 localhost:8080
-        // 采用相对路径，效果是域名/api/v1
-        const API_BASE = "/api/v1";
+          <!-- 邮箱字段仅注册时显示：邮箱是注册的必填凭证，登录时只用用户名或邮箱二选一 -->
+          <div class="field" id="emailField" hidden>
+            <label for="email">邮箱</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" maxlength="254" aria-describedby="emailHint" inputmode="email">
+            <p class="field-hint" id="emailHint" data-for="email"></p>
+          </div>
 
-        // 错误码翻译字典
-        function translateError(errMsg) {
-            const dict = {
-                "invalid url, must be http/https": "链接格式不正确，必须以 http 或 https 开头",
-                "invalid custom_code, must match [0-9A-Za-z_-]{1,16}": "自定义短码格式错误，限 1-16 位字母、数字或下划线",
-                "custom code already taken": "该自定义短码已被占用，请换一个吧",
-                "link not found": "短链不存在或已过期",
-                "internal error": "服务器开小差了，请稍后再试"
-            };
-            // 如果字典里有翻译，就返回中文；如果没有，就把原报错返回或显示未知错误
-            return dict[errMsg] || errMsg || "未知错误";
-        }
+          <!-- 验证码字段仅注册时显示 -->
+          <div class="field" id="codeField" hidden>
+            <label for="code">邮箱验证码</label>
+            <div class="code-row">
+              <input class="input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" maxlength="6" aria-describedby="codeHint">
+              <button class="btn btn--ghost btn--sm auth-code-btn" type="button" id="sendCodeBtn">发送验证码</button>
+            </div>
+            <p class="field-hint" id="codeHint" data-for="code"></p>
+          </div>
 
-        // 创建短链
-        async function createLink() {
-            const url = document.getElementById('longUrl').value;
-            const customCode = document.getElementById('customCode').value;
-            const resultDiv = document.getElementById('createResult');
+          <div class="field">
+            <label for="password">密码</label>
+            <div class="input-wrap">
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="至少 6 位字符" aria-describedby="passwordHint" required>
+              <button class="input-action" type="button" id="passwordToggle" aria-label="显示密码" aria-pressed="false">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <p class="field-hint" id="passwordHint" data-for="password"></p>
+          </div>
 
-            if (!url) {
-                alert("请输入长链接！");
-                return;
-            }
+          <button class="btn btn--primary btn--block" id="authBtn" type="submit">登录</button>
+        </form>
 
-            try {
-                const response = await fetch(`${API_BASE}/links`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        url: url,
-                        custom_code: customCode
-                    })
-                });
+        <p class="auth-switch"><span id="authSwitchText">还没有账号？</span> <button class="text-link" type="button" id="authSwitchBtn" data-auth-mode="register">创建一个</button></p>
 
-                const data = await response.json();
+        <!-- 忘记密码：只在登录模式显示。用的是同一个改密页面，未登录态走"邮箱验证码"分支 -->
+        <p class="auth-forgot" id="forgotEntry"><a class="text-link" href="reset-password.html">忘记密码？</a></p>
 
-                resultDiv.style.display = 'block';
-                if (response.ok) {
-                    // 成功状态：绿色框，显示短链
-                    resultDiv.className = 'result';
-                    const shortUrl = data.short_url; // 直接使用后端返回的完整短链
-                    resultDiv.innerHTML = `
-                        <div style="margin-bottom: 8px;">🎉 生成成功！你的短链是：</div>
-                        <!-- 链接独立一行，保证长链接自动折行不会挤压其他元素 -->
-                        <div style="word-break: break-all; margin-bottom: 10px;">
-                        <a href="${shortUrl}" target="_blank">${shortUrl}</a>
-                        </div>
-                        <!-- 底部按钮容器，justify-content: flex-end 强制按钮靠右 -->
-                        <div style="display: flex; justify-content: flex-end; width: 100%;">
-                            <button onclick="copyText('${shortUrl}', this)" style="width: auto; padding: 6px 16px; font-size: 0.9rem; background: #10B981; color: white; border: none; border-radius: 6px; cursor: pointer;">复制</button>
-                        </div>
-                    `;
-                    // 自动填充查询框
-                    document.getElementById('queryCode').value = data.code;
-                } else {
-                    // 失败状态：红色框，显示错误信息
-                    resultDiv.className = 'result error';
-                    resultDiv.innerHTML = `<div>❌ 生成失败：${translateError(data.error)}</div>`;
-                }
-            } catch (error) {
-                console.error(error);
-                alert("网络请求失败，请确保后端服务已启动！");
-            }
-        }
+        <p class="guest-entry">只想快速剪一条？<a class="text-link" href="guest.html">免登录创建临时短链 →</a></p>
+      </div>
 
-        // 查询统计
-        async function queryLink() {
-            const code = document.getElementById('queryCode').value;
-            const resultDiv = document.getElementById('queryResult');
+      <p class="auth-meta">
+        <a href="https://github.com/SuperApeA/sniplink" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://gitee.com/SupermusicA/sniplink" target="_blank" rel="noopener noreferrer">Gitee</a>
+      </p>
+    </section>
+  </main>
 
-            if (!code) {
-                alert("请输入短码！");
-                return;
-            }
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-            try {
-                const response = await fetch(`${API_BASE}/links/${code}`);
-                const data = await response.json();
-                resultDiv.style.display = 'block';
-
-                if (response.ok) {
-                    // 成功：展示统计数据
-                    resultDiv.className = 'result';
-                    resultDiv.innerHTML = `
-                        <p><b>短码:</b> ${data.code}</p>
-                        <p><b>原始链接:</b> <a href="${data.url}" target="_blank" style="font-size: 1rem;">${data.url}</a></p>
-                        <p><b>点击次数:</b> <span style="font-size:1.2rem; color:#E11D48; font-weight:bold;">${data.click_count}</span></p>
-                        <p><b>创建时间:</b> ${new Date(data.created_at).toLocaleString()}</p>
-                    `;
-                } else {
-                    // 失败：提示未找到
-                    resultDiv.className = 'result error';
-                    resultDiv.innerHTML = `<div>❌ 查询失败：${translateError(data.error)}</div>`;
-                }
-            } catch (error) {
-                console.error(error);
-                alert("网络请求失败！");
-            }
-        }
-
-        // 复制到剪贴板功能
-        async function copyText(text, btnElement) {
-            try {
-                // 现代浏览器 API (必须在 HTTPS 或 localhost 环境下)
-                await navigator.clipboard.writeText(text);
-
-                // 视觉反馈：改变按钮文字和颜色
-                const originalText = btnElement.innerText;
-                btnElement.innerText = "✅ 已复制";
-                btnElement.style.background = "#059669"; // 深一点的绿色
-
-                // 2秒后恢复原状
-                setTimeout(() => {
-                    btnElement.innerText = originalText;
-                    btnElement.style.background = "#10B981";
-                }, 2000);
-
-            } catch (err) {
-                console.error('复制失败:', err);
-                // 降级方案（针对极少数不支持 clipboard API 的老旧浏览器）
-                const textArea = document.createElement("textarea");
-                textArea.value = text;
-                document.body.appendChild(textArea);
-                textArea.select();
-                document.execCommand("copy");
-                document.body.removeChild(textArea);
-                alert("已复制到剪贴板！");
-            }
-        }
-    </script>
+  <script src="static/js/api.js"></script>
+  <script src="static/js/ui.js"></script>
+  <script src="static/js/auth.js"></script>
 </body>
 </html>

@@ -1,0 +1,376 @@
+// dashboard.js — 控制台：创建短链、数据概览、最近创建。
+
+/* --------------------------------------------------------------------------
+   创建表单
+   -------------------------------------------------------------------------- */
+
+function normalizeUrlInput(value) {
+  if (!value) return "";
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)) return value;
+  return `https://${value}`;
+}
+
+function isValidHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.host);
+  } catch {
+    return false;
+  }
+}
+
+function showUrlHint(message) {
+  document.getElementById("urlRow")?.classList.add("is-invalid");
+  showHint("longUrlHint", message);
+}
+
+function showCodeHint(message) {
+  document.getElementById("codeField")?.classList.add("is-invalid");
+  showHint("customCodeHint", message);
+}
+
+function clearCreateHints() {
+  document.getElementById("urlRow")?.classList.remove("is-invalid");
+  document.getElementById("codeField")?.classList.remove("is-invalid");
+  clearHint("longUrlHint");
+  clearHint("customCodeHint");
+}
+
+function updateSnapPreview() {
+  const urlInput = document.getElementById("longUrl");
+  const codeInput = document.getElementById("customCode");
+  const preview = document.getElementById("snapPreview");
+  const previewUrl = document.getElementById("snapPreviewUrl");
+  const previewCode = document.getElementById("snapPreviewCode");
+  if (!urlInput || !preview) return;
+
+  const raw = urlInput.value.trim();
+  if (!raw) {
+    preview.hidden = true;
+    return;
+  }
+
+  const normalized = normalizeUrlInput(raw);
+  if (!isValidHttpUrl(normalized)) {
+    preview.hidden = true;
+    return;
+  }
+
+  const code = codeInput ? codeInput.value.trim() : "";
+  if (previewUrl) previewUrl.textContent = prettyUrl(normalized);
+  if (previewCode) {
+    previewCode.innerHTML = code
+      ? escapeHTML(code)
+      : "<small>随机短码</small>";
+  }
+  preview.hidden = false;
+}
+
+async function handleCreate(event) {
+  event.preventDefault();
+  clearCreateHints();
+
+  const urlInput = document.getElementById("longUrl");
+  const codeInput = document.getElementById("customCode");
+  const expireSelect = document.getElementById("expireDays");
+  const button = document.getElementById("createBtn");
+
+  let url = urlInput.value.trim();
+  const code = codeInput.value.trim();
+
+  if (!url) {
+    return showUrlHint("请先粘贴一个长链接");
+  }
+
+  url = normalizeUrlInput(url);
+  if (!isValidHttpUrl(url)) {
+    return showUrlHint("请输入以 http:// 或 https:// 开头的链接");
+  }
+
+  if (code && !/^[0-9A-Za-z_-]{1,16}$/.test(code)) {
+    return showCodeHint("限 1–16 位字母、数字、下划线或短横线");
+  }
+
+  if (code && RESERVED_CODES.includes(code.toLowerCase())) {
+    return showCodeHint("这个短码是系统保留字，请换一个");
+  }
+
+  let expireDays = parseInt(expireSelect?.value ?? "0", 10);
+  if (Number.isNaN(expireDays)) expireDays = 0;
+
+  const body = {
+    url,
+    custom_code: code,
+    expire_in: expireDays === -1 ? -1 : expireDays > 0 ? expireDays * 86400 : 0
+  };
+
+  setButtonLoading(button, true, "生成中…");
+
+  try {
+    const response = await apiRequest("/links", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const errorCode = data.error || "";
+      const message = translateError(errorCode);
+      if (errorCode.includes("url")) {
+        showUrlHint(message);
+      } else if (errorCode.includes("custom") || errorCode === "code is reserved") {
+        showCodeHint(message);
+      } else {
+        showToast(message, "error");
+      }
+      return;
+    }
+
+    urlInput.value = "";
+    if (codeInput) codeInput.value = "";
+    updateSnapPreview();
+    showCreateResult(data);
+    showToast("短链已生成。");
+    await loadMyLinks();
+  } catch (error) {
+    if (error && error.status === 401) return;
+    showToast("网络请求失败，请检查网络后重试。", "error");
+  } finally {
+    setButtonLoading(button, false);
+  }
+}
+
+function showCreateResult(data, { scroll = true } = {}) {
+  const result = document.getElementById("createResult");
+  if (!result) return;
+
+  const shortUrl = data.short_url || `${siteOrigin()}/${data.code}`;
+  const display = stripProtocol(shortUrl);
+  const expiry = data.expires_at ? `有效期至 ${formatDate(data.expires_at)}` : "永久有效";
+
+  result.innerHTML = `<div class="ticket-head">
+      <span class="ticket-kicker">短链已生成</span>
+      <span class="ticket-expiry">${escapeHTML(expiry)}</span>
+    </div>
+    <div class="ticket-link">
+      <a href="${escapeHTML(shortUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(shortUrl)}">${escapeHTML(display)}</a>
+      <button class="icon-btn ticket-copy" type="button" data-copy="${escapeHTML(shortUrl)}" data-copy-icon="true" aria-label="复制短链" title="复制短链">${icon("copy")}</button>
+    </div>
+    <div class="ticket-actions">
+      <button class="btn btn--ghost btn--sm" type="button" data-copy="${escapeHTML(shortUrl)}">${icon("copy")}<span>复制短链</span></button>
+      <a class="btn btn--ghost btn--sm" href="${escapeHTML(shortUrl)}" target="_blank" rel="noopener noreferrer">${icon("external")}<span>打开</span></a>
+    </div>`;
+
+  result.hidden = false;
+  result.classList.remove("is-entering");
+  void result.offsetWidth;
+  result.classList.add("is-entering");
+
+  const copyButton = result.querySelector(".ticket-copy");
+  if (copyButton) copyButton.focus({ preventScroll: true });
+
+  if (scroll) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    result.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "nearest"
+    });
+  }
+}
+
+/* --------------------------------------------------------------------------
+   数据概览
+   -------------------------------------------------------------------------- */
+
+function renderOverview() {
+  const all = linksState.links;
+  const active = activeLinks();
+  const total = totalClicks();
+  const average = all.length ? Math.round(total / all.length) : 0;
+
+  const clicks = document.getElementById("overviewClicks");
+  const totalEl = document.getElementById("ovTotal");
+  const activeEl = document.getElementById("ovActive");
+  const avgEl = document.getElementById("ovAvg");
+  if (clicks) clicks.textContent = formatNumber(total);
+  if (totalEl) totalEl.textContent = formatNumber(all.length);
+  if (activeEl) activeEl.textContent = formatNumber(active.length);
+  if (avgEl) avgEl.textContent = formatNumber(average);
+
+  const container = document.getElementById("topLinks");
+  if (!container) return;
+
+  const top = all
+    .filter((link) => (Number(link.click_count) || 0) > 0)
+    .sort((a, b) => (Number(b.click_count) || 0) - (Number(a.click_count) || 0))
+    .slice(0, 3);
+
+  if (!top.length) {
+    container.innerHTML = '<p class="overview-empty">还没有点击数据。分享出去，第一条点击就会出现。</p>';
+    return;
+  }
+
+  const max = Number(top[0].click_count) || 1;
+  container.innerHTML = top
+    .map((link) => {
+      const count = Number(link.click_count) || 0;
+      const width = Math.max(4, Math.round((count / max) * 100));
+      return `<div class="top-link">
+        <span class="top-code" title="${escapeHTML(link.code)}">${escapeHTML(link.code)}</span>
+        <span class="top-bar" aria-hidden="true"><span style="--bar:${width}%"></span></span>
+        <span class="top-count">${formatNumber(count)}</span>
+      </div>`;
+    })
+    .join("");
+}
+
+/* --------------------------------------------------------------------------
+   最近创建
+   -------------------------------------------------------------------------- */
+
+function renderRecent() {
+  const container = document.getElementById("recentList");
+  if (!container) return;
+
+  if (!linksState.links.length) {
+    container.innerHTML = `<div class="empty-state">
+      <div class="empty-mark">${icon("cut")}</div>
+      <h3>还没有短链。</h3>
+      <p>用上面的表单生成第一条，分享会变得更轻一点。</p>
+      <button class="btn btn--ghost btn--sm" type="button" data-focus-create>${icon("plus")}<span>开始创建</span></button>
+    </div>`;
+    return;
+  }
+
+  const recent = linksState.links
+    .slice()
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 4);
+
+  container.innerHTML = recent.map((link) => linkRowTemplate(link, true)).join("");
+}
+
+function renderDashboardError() {
+  renderLoadError(document.getElementById("recentList"));
+  const clicks = document.getElementById("overviewClicks");
+  const totalEl = document.getElementById("ovTotal");
+  const activeEl = document.getElementById("ovActive");
+  const avgEl = document.getElementById("ovAvg");
+  if (clicks) clicks.textContent = "0";
+  if (totalEl) totalEl.textContent = "0";
+  if (activeEl) activeEl.textContent = "0";
+  if (avgEl) avgEl.textContent = "0";
+  const top = document.getElementById("topLinks");
+  if (top) top.innerHTML = '<p class="overview-empty">数据加载失败。</p>';
+}
+
+/* --------------------------------------------------------------------------
+   初始化
+   -------------------------------------------------------------------------- */
+
+function initCreateForm() {
+  const form = document.getElementById("createForm");
+  if (!form) return;
+
+  const prefix = document.getElementById("sitePrefix");
+  if (prefix) prefix.textContent = `${siteHost()}/`;
+
+  const urlInput = document.getElementById("longUrl");
+  const codeInput = document.getElementById("customCode");
+  const pasteButton = document.getElementById("pasteBtn");
+
+  form.addEventListener("submit", handleCreate);
+  urlInput?.addEventListener("input", () => {
+    clearCreateHints();
+    updateSnapPreview();
+  });
+  codeInput?.addEventListener("input", () => {
+    clearCreateHints();
+    updateSnapPreview();
+  });
+
+  pasteButton?.addEventListener("click", async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        showToast("剪贴板是空的。", "error");
+        return;
+      }
+      urlInput.value = text.trim();
+      urlInput.dispatchEvent(new Event("input"));
+      urlInput.focus();
+    } catch {
+      showToast("浏览器没有授予剪贴板权限。", "error");
+    }
+  });
+
+  if (DEMO && new URLSearchParams(window.location.search).has("demoResult")) {
+    const sampleUrl =
+      "https://github.com/SuperApeA/sniplink/tree/main/internal/handler";
+    urlInput.value = sampleUrl;
+    if (codeInput) codeInput.value = "7Kq2";
+    updateSnapPreview();
+    showCreateResult(
+      {
+        code: "7Kq2",
+        short_url: "https://sniplink.app/7Kq2",
+        url: sampleUrl,
+        expires_at: new Date(Date.now() + 30 * 86400000).toISOString()
+      },
+      { scroll: false }
+    );
+  }
+
+  if (window.location.hash === "#create") {
+    window.setTimeout(() => urlInput?.focus(), 180);
+  }
+}
+
+function initShortcuts() {
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      document.getElementById("create")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start"
+      });
+      window.setTimeout(() => document.getElementById("longUrl")?.focus(), 160);
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-focus-create]")) return;
+    event.preventDefault();
+    document.getElementById("longUrl")?.focus();
+  });
+}
+
+function initDashboardPage() {
+  const greeting = document.getElementById("greeting");
+  if (greeting) greeting.textContent = `${getGreeting()}，${getUsername() || "朋友"}`;
+
+  renderSkeleton(document.getElementById("recentList"), 3, 4);
+  initCreateForm();
+  initShortcuts();
+
+  document.addEventListener(LINKS_UPDATED_EVENT, (event) => {
+    if (event.detail && event.detail.error) {
+      renderDashboardError();
+      return;
+    }
+    renderOverview();
+    renderRecent();
+  });
+
+  loadMyLinks();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!getToken()) {
+    window.location.href = DEMO ? "index.html?demo=1" : "index.html";
+    return;
+  }
+  initDashboardPage();
+});

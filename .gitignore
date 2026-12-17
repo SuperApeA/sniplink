@@ -9,6 +9,9 @@ sniplink-linux
 # 本地环境变量文件
 .env
 
+# 本地配置文件文件
+configs/config.yaml
+
 # 日志和测试文件
 *.log
 coverage.out

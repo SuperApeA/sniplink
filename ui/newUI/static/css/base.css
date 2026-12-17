@@ -1,0 +1,59 @@
+:root {
+    --primary: #2563eb;
+    --primary-hover: #2455c5;
+    --bg: #F3F4F6;
+    --card-bg: #FFFFFF;
+    --text: #1F2937;
+    --border: #D1D5DB;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+h1 { color: var(--primary); margin-bottom: 5px; }
+p.subtitle { color: #6B7280; margin-bottom: 30px; }
+
+/* 输入框底部的错误提示文字 */
+.input-hint {
+    color: #EF4444;
+    font-size: 0.8rem;
+    margin-top: 6px;
+    display: none;
+}
+
+/* 优雅的 Toast 提示 */
+#toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    color: white; padding: 10px 20px; border-radius: 8px;
+    opacity: 0; transition: opacity 0.3s; z-index: 1000; pointer-events: none;
+    font-size: 0.95rem; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+#toast.show { opacity: 1; }
+
+/* 页尾样式 */
+footer {
+    margin-top: 40px;
+    padding: 20px 0;
+    text-align: center;
+    color: #9CA3AF;
+    font-size: 0.9rem;
+    width: 100%;
+}
+footer a {
+    color: #6B7280;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+    margin: 0 4px;
+}
+footer a:hover { color: var(--primary); }
+footer .divider { margin: 0 8px; color: #D1D5DB; }
+footer .social-links { margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 15px; }
