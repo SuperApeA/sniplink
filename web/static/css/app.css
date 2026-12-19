@@ -1844,7 +1844,7 @@ body {
 }
 
 .guest-box {
-  width: min(480px, 100%);
+  width: min(520px, 100%);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
